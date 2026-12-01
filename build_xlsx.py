@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi, BantalanLanjut, Pelumasan.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi, BantalanLanjut, Pelumasan, Getaran, BejanaTekan.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -1524,6 +1524,91 @@ for k in range(len(VGT)):
 ws[a["vgr"]] = ws[a["vgr"]].value.replace("$J$5:$J$11","$K$5:$K$11")
 put_table(ws, 13, 6, ["Tipe bantalan","K (SKF)"], [list(x) for x in KT])
 dv = DataValidation(type="list", formula1="=$F$14:$F$16", allow_blank=False); ws.add_data_validation(dv); dv.add(a["ty"])
+
+# ================= Getaran & bejana tekan =================
+sheet("Getaran", "GETARAN - sistem 1 DOF: frekuensi alami, resonansi, transmisibilitas, isolator", [
+ ("sec","Sistem"),
+ ("in","m","Massa",500,"kg"),
+ ("in","k","Kekakuan total isolator/pegas",2000,"N/mm"),
+ ("in","ze","Rasio redaman zeta",0.05,"-","Karet ~0.05-0.1; pegas baja ~0.005; peredam ~0.2-0.7"),
+ ("sec","Eksitasi"),
+ ("in","n","Putaran/frekuensi eksitasi",1500,"rpm"),
+ ("in","U","Ketidakseimbangan U = m_u x e",5000,"g.mm","Dari balancing; 0 bila tidak ada"),
+ ("in","Fa","Gaya eksitasi harmonik tambahan",0,"N"),
+ ("sec","Frekuensi alami"),
+ ("out","wn","Frekuensi alami sqrt(k/m)","=SQRT({k}*1000/{m})","rad/s"),
+ ("out","fn","Frekuensi alami","={wn}/(2*PI())","Hz"),
+ ("out","nn","Putaran kritis/resonansi","={wn}*60/(2*PI())","rpm"),
+ ("out","dst","Defleksi statis m g / k","={m}*9.81/({k}*1000)*1000","mm"),
+ ("out","wd","Frekuensi alami teredam","={wn}*SQRT(MAX(0,1-{ze}^2))","rad/s"),
+ ("out","ld","Dekremen logaritmik 2 pi zeta / sqrt(1-zeta^2)","=2*PI()*{ze}/SQRT(1-{ze}^2)","-"),
+ ("sec","Respons terhadap eksitasi"),
+ ("out","w","Frekuensi eksitasi","=2*PI()*{n}/60","rad/s"),
+ ("out","r","Rasio frekuensi r = w / wn","={w}/{wn}","-","Hindari 0.7 - 1.4"),
+ ("out","F0","Amplitudo gaya eksitasi U w^2 + Fa","={U}/1000000*{w}^2+{Fa}","N"),
+ ("out","Dd","Faktor magnifikasi 1/sqrt((1-r^2)^2+(2 zeta r)^2)","=1/SQRT((1-{r}^2)^2+(2*{ze}*{r})^2)","-"),
+ ("out","X","Amplitudo getaran F0/k x faktor","={F0}/({k}*1000)*{Dd}*1000","mm"),
+ ("out","Tr","Transmisibilitas sqrt(1+(2 zeta r)^2) x faktor","=SQRT(1+(2*{ze}*{r})^2)*{Dd}","-"),
+ ("out","Ft","Gaya yang diteruskan ke pondasi","={Tr}*{F0}","N"),
+ ("out","iso","Efisiensi isolasi","=MAX(0,1-{Tr})","-"),
+ ("sec","Perancangan isolator (target)"),
+ ("in","tg","Target efisiensi isolasi",0.8,"-","0.8 - 0.95 umum"),
+ ("out","rq","Rasio frekuensi diperlukan sqrt(1 + 1/T)  (tak teredam)","=SQRT(1+1/(1-{tg}))","-"),
+ ("out","fq","Frekuensi alami maksimum","={n}/60/{rq}","Hz"),
+ ("out","kq","Kekakuan maksimum m (2 pi fn)^2","={m}*(2*PI()*{fq})^2/1000","N/mm"),
+ ("out","dq","Defleksi statis minimum","={m}*9.81/({kq}*1000)*1000","mm"),
+ ("out","okr","Status resonansi",'=IF(OR({r}<0.7,{r}>1.4),"AMAN","DEKAT RESONANSI")',""),
+ ("out","oki","Status isolasi",'=IF({iso}>={tg},"Target isolasi tercapai","Belum mencapai target - turunkan k")',""),
+], ["Model 1 DOF: massa-pegas-peredam, eksitasi harmonik; getaran lentur/torsi multi-DOF tidak termasuk.", "Untuk poros lihat 'PorosLuwes' (kecepatan kritis). Pakai kekakuan efektif (seri/paralel) bila isolator banyak."])
+
+HEADS = ["Elips 2:1","Setengah bola","Torispherical (L = D)"]
+MATV = [("SA-516 Gr 70 (baja karbon)",138),("SA-285 Gr C",108),("SA-240 304 (stainless)",138),("SA-106 Gr B (pipa)",118)]
+ws, a = sheet("BejanaTekan", "BEJANA TEKAN & TANGKI - tebal shell/head (ASME VIII Div.1), MAWP, tangki atmosferik (API 650)", [
+ ("sec","Bejana tekan - data"),
+ ("in","P","Tekanan desain",1.5,"MPa"),
+ ("in","D","Diameter dalam",1200,"mm"),
+ ("in","Lt","Panjang tangent-tangent",3000,"mm"),
+ ("in","mt","Bahan (dropdown)",MATV[0][0],"","Tabel di kanan (F4); S pada suhu desain"),
+ ("in","hd","Tipe head (dropdown)",HEADS[0],"","Tabel di F12"),
+ ("in","E","Efisiensi sambungan las",0.85,"-","1.0 RT penuh; 0.85 spot RT; 0.70 tanpa RT"),
+ ("in","CA","Corrosion allowance",3,"mm"),
+ ("in","ta","Tebal pelat terpasang (shell dan head)",12,"mm"),
+ ("sec","Tebal minimum"),
+ ("out","im","Baris bahan","=MATCH({mt},$F$5:$F$8,0)","-"),
+ ("out","S","Tegangan izin S","=INDEX($G$5:$G$8,{im})","MPa"),
+ ("out","ih","Indeks head","=MATCH({hd},$F$13:$F$15,0)","-"),
+ ("out","R","Radius dalam","={D}/2","mm"),
+ ("out","tc","Shell - tegangan keliling P R /(S E - 0.6 P)","={P}*{R}/({S}*{E}-0.6*{P})","mm"),
+ ("out","tl","Shell - tegangan memanjang P R /(2 S E + 0.4 P)","={P}*{R}/(2*{S}*{E}+0.4*{P})","mm"),
+ ("out","ts","Tebal shell diperlukan max + CA","=MAX({tc},{tl})+{CA}","mm"),
+ ("out","th","Tebal head diperlukan + CA","=CHOOSE({ih},{P}*{D}/(2*{S}*{E}-0.2*{P}),{P}*{R}/(2*{S}*{E}-0.2*{P}),0.885*{P}*{D}/({S}*{E}-0.1*{P}))+{CA}","mm"),
+ ("out","thin","Pelat tipis berlaku (t <= R/2, P <= 0.385 S E)",'=IF(AND({ta}-{CA}<={R}/2,{P}<=0.385*{S}*{E}),"OK","DI LUAR BATAS - pakai persamaan tebal")',""),
+ ("sec","MAWP & uji"),
+ ("out","tn","Tebal bersih (terpasang - CA)","={ta}-{CA}","mm"),
+ ("out","Ps","MAWP shell S E t /(R + 0.6 t)","={S}*{E}*{tn}/({R}+0.6*{tn})","MPa"),
+ ("out","Ph","MAWP head","=CHOOSE({ih},2*{S}*{E}*{tn}/({D}+0.2*{tn}),2*{S}*{E}*{tn}/({R}+0.2*{tn}),{S}*{E}*{tn}/(0.885*{D}+0.1*{tn}))","MPa"),
+ ("out","Pm","MAWP bejana (min)","=MIN({Ps},{Ph})","MPa"),
+ ("out","Pt","Tekanan uji hidrostatik 1.3 MAWP","=1.3*{Pm}","MPa","Tanpa koreksi suhu"),
+ ("out","V","Volume dalam (shell + 2 head)","=(PI()*{D}^2/4*{Lt}+2*CHOOSE({ih},PI()*{D}^3/24,PI()*{D}^3/12,0.0809*{D}^3))/1000000","L"),
+ ("out","okv","Status bejana",'=IF(AND({ta}>={ts},{ta}>={th}),"AMAN","TEBAL KURANG - naikkan tebal pelat")',""),
+ ("sec","Tangki atmosferik silinder tegak (API 650, metode 1-foot)"),
+ ("in","Dk","Diameter tangki",10,"m"),
+ ("in","Hk","Tinggi cairan",12,"m"),
+ ("in","G","Berat jenis cairan",1,"-"),
+ ("in","Sd","Tegangan desain Sd",160,"MPa","A36 160; A283C 137"),
+ ("in","St","Tegangan uji hidrotest St",171,"MPa","A36 171; A283C 154"),
+ ("in","CAk","Corrosion allowance tangki",1.5,"mm"),
+ ("out","td","Tebal course dasar desain 4.9 D (H-0.3) G / Sd + CA","=4.9*{Dk}*({Hk}-0.3)*{G}/{Sd}+{CAk}","mm"),
+ ("out","tt","Tebal course dasar uji 4.9 D (H-0.3)/St","=4.9*{Dk}*({Hk}-0.3)/{St}","mm"),
+ ("out","tmn","Tebal nominal minimum API 650","=IF({Dk}<15,5,IF({Dk}<36,6,IF({Dk}<60,8,10)))","mm"),
+ ("out","tg","Tebal course dasar dipakai","=MAX({td},{tt},{tmn})","mm"),
+ ("out","Vk","Volume tangki","=PI()*{Dk}^2/4*{Hk}","m3"),
+], ["Bejana: persamaan UG-27 / UG-32 / UG-37 (pelat tipis). Nozzle, penguat bukaan, beban angin/gempa, dan tumpuan belum termasuk.", "Tegangan izin S dari tabel adalah nilai tipikal pada suhu sedang; ambil dari ASME II-D untuk suhu desain Anda."])
+ws.column_dimensions["F"].width = 32
+put_table(ws, 4, 6, ["Bahan","S (MPa)"], [list(x) for x in MATV])
+put_table(ws, 12, 6, ["Tipe head"], [[x] for x in HEADS], editable=False)
+dv = DataValidation(type="list", formula1="=$F$5:$F$8", allow_blank=False); ws.add_data_validation(dv); dv.add(a["mt"])
+dv2 = DataValidation(type="list", formula1="=$F$13:$F$15", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["hd"])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
