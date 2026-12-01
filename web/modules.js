@@ -351,4 +351,5 @@ MODULES.push({
 });
 
 window.MODULES=MODULES;
+window.MH={sv:sv,T:T,AL:AL,AD:AD,G:G,clamp:clamp,row:row,chk:chk,f:f,PI:PI,stdD:stdD};
 })();
