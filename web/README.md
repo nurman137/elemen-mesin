@@ -1,0 +1,23 @@
+# Web Belajar Elemen Mesin
+
+Web statis (HTML + CSS + JavaScript, tanpa build) untuk belajar perhitungan elemen mesin secara bertahap.
+
+## Menjalankan
+Buka `index.html` di browser, atau jalankan server lokal:
+
+    cd web && python3 -m http.server 8000     # lalu buka http://localhost:8000
+
+## Isi saat ini (6 materi)
+Poros transmisi · Baut pengikat · Pasak · Roda gigi lurus · Bantalan gelinding · Pegas ulir tekan.
+
+## Struktur
+- `index.html` – kerangka halaman
+- `style.css` – tampilan (mendukung mode gelap & ponsel)
+- `app.js` – mesin render: input → langkah hitung → ilustrasi → kesimpulan
+- `modules.js` – data materi (rumus, substitusi angka, ilustrasi SVG, pemeriksaan)
+
+## Menambah materi baru
+Di `modules.js`, tambahkan `MODULES.push({...})` dengan kolom:
+`id, cat, title, summary, concept, inputs[], steps[], checks[], conclude(), svg(v,r)`.
+Tiap langkah punya `rows` (rumus + `sub` substitusi + `calc`) dan `hl` (nama grup ilustrasi yang disorot,
+yaitu elemen SVG dengan `G('nama', ...)`). Salin modul yang ada sebagai contoh.
