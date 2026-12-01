@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -1217,6 +1217,79 @@ ws, a = sheet("RodaGila", "RODA GILA (flywheel) - inersia, dimensi, tegangan", [
 ws.column_dimensions["F"].width = 28
 put_table(ws, 4, 6, ["Tipe"], [[x] for x in FW], editable=False)
 dv = DataValidation(type="list", formula1="=$F$5:$F$6", allow_blank=False); ws.add_data_validation(dv); dv.add(a["ty"])
+
+# ================= Paku keling & sambungan tekan =================
+RJ = [("Tumpang (lap) - geser tunggal",1.0),("Butt cover ganda - geser ganda",1.875)]
+ws, a = sheet("PakuKeling", "SAMBUNGAN PAKU KELING - kekuatan per pitch dan efisiensi", [
+ ("sec","Data (per satu pitch)"),
+ ("in","jt","Tipe sambungan (dropdown)",RJ[0][0],"","Tabel di kanan (F4)"),
+ ("in","t","Tebal pelat",10,"mm"),
+ ("in","d","Diameter lubang paku keling",20,"mm"),
+ ("in","p","Pitch (jarak antar paku sebaris)",70,"mm","Minimum 2 d (umumnya >= 3 d)"),
+ ("in","n","Jumlah paku per pitch",2,"-","Baris tunggal 1, ganda 2, dst."),
+ ("in","m","Jarak tepi ke pusat lubang",30,"mm","Minimum 1.5 d"),
+ ("in","F","Beban per pitch",30000,"N"),
+ ("sec","Tegangan izin"),
+ ("in","st","Tarik pelat",90,"MPa"),
+ ("in","ts","Geser paku keling",70,"MPa"),
+ ("in","sc","Tumpu (crushing)",140,"MPa"),
+ ("sec","Kekuatan per pitch"),
+ ("out","ij","Baris tipe","=MATCH({jt},$F$5:$F$6,0)","-"),
+ ("out","fs","Faktor bidang geser","=INDEX($G$5:$G$6,{ij})","-"),
+ ("out","Pt","Sobek pelat antar lubang (p - d) t st","=({p}-{d})*{t}*{st}","N"),
+ ("out","Ps","Geser paku n fs (pi/4) d^2 ts","={n}*{fs}*PI()/4*{d}^2*{ts}","N"),
+ ("out","Pc","Tumpu paku/pelat n d t sc","={n}*{d}*{t}*{sc}","N"),
+ ("out","Pm","Kekuatan sambungan min(Pt, Ps, Pc)","=MIN({Pt},{Ps},{Pc})","N"),
+ ("out","Pf","Kekuatan pelat utuh p t st","={p}*{t}*{st}","N"),
+ ("out","eta","Efisiensi sambungan Pm / Pf","={Pm}/{Pf}","-"),
+ ("out","mode","Mode kegagalan",'=IF({Pm}={Pt},"Sobek pelat",IF({Pm}={Ps},"Geser paku","Tumpu"))',""),
+ ("out","SF","Faktor keamanan Pm / F","={Pm}/{F}","-"),
+ ("sec","Pemeriksaan geometri"),
+ ("out","c1","Pitch >= 2 d",'=IF({p}>=2*{d},"OK","PITCH TERLALU KECIL")',""),
+ ("out","c2","Jarak tepi >= 1.5 d",'=IF({m}>=1.5*{d},"OK","TEPI TERLALU DEKAT")',""),
+ ("out","ok","Status",'=IF(AND({SF}>=1,{c1}="OK",{c2}="OK"),"AMAN","PERIKSA butir di atas")',""),
+], ["Metode klasik (Khurmi/Sularso). Kode bejana tekan (ASME/SNI) memakai faktor efisiensi dan tegangan izin sendiri.", "Beban eksentris pada kelompok paku keling dan fatigue tidak dicek."])
+ws.column_dimensions["F"].width = 34
+put_table(ws, 4, 6, ["Tipe","Faktor geser"], [list(x) for x in RJ])
+dv = DataValidation(type="list", formula1="=$F$5:$F$6", allow_blank=False); ws.add_data_validation(dv); dv.add(a["jt"])
+
+sheet("SambunganTekan", "SAMBUNGAN TEKAN (press/shrink fit) - tekanan kontak, torsi, tegangan", [
+ ("sec","Data"),
+ ("in","d","Diameter nominal sambungan",50,"mm"),
+ ("in","di","Diameter dalam poros (0 = pejal)",0,"mm"),
+ ("in","D","Diameter luar naf (hub)",90,"mm"),
+ ("in","L","Panjang sambungan",60,"mm"),
+ ("in","dl","Interferensi diametral (nominal)",0.05,"mm","Mis. 0.05 mm = 50 um"),
+ ("in","Rz","Jumlah kekasaran Rz poros + naf",10,"um","Rugi interferensi ~ 0.8 x Rz"),
+ ("in","Es","Modulus elastis poros",207000,"MPa"),
+ ("in","Eh","Modulus elastis naf",207000,"MPa"),
+ ("in","ns","Poisson poros",0.3,"-"),
+ ("in","nh","Poisson naf",0.3,"-"),
+ ("in","mu","Koefisien gesek",0.12,"-","Baja-baja kering ~ 0.12; besi cor ~ 0.1"),
+ ("in","Sy","Tegangan luluh naf",350,"MPa"),
+ ("in","Sys","Tegangan luluh poros",450,"MPa"),
+ ("in","Tq","Torsi yang harus ditransmisikan",1000,"N.m"),
+ ("in","al","Koefisien muai naf",0.000012,"1/K"),
+ ("in","cl","Celah perakitan untuk pemanasan",0.03,"mm"),
+ ("sec","Tekanan kontak"),
+ ("out","de","Interferensi efektif dl - 0.8 Rz/1000","={dl}-0.8*{Rz}/1000","mm"),
+ ("out","kh","Kelenturan naf (D^2+d^2)/(D^2-d^2)+nu_h","=({D}^2+{d}^2)/({D}^2-{d}^2)+{nh}","-"),
+ ("out","ksf","Kelenturan poros (d^2+di^2)/(d^2-di^2)-nu_s","=({d}^2+{di}^2)/({d}^2-{di}^2)-{ns}","-"),
+ ("out","pc","Tekanan kontak p","={de}/({d}*({kh}/{Eh}+{ksf}/{Es}))","MPa"),
+ ("sec","Kapasitas"),
+ ("out","Tc","Torsi yang dapat ditransmisikan mu p pi d^2 L /2","={mu}*{pc}*PI()*{d}^2*{L}/2/1000","N.m"),
+ ("out","Fa","Gaya aksial yang dapat ditahan mu p pi d L","={mu}*{pc}*PI()*{d}*{L}","N"),
+ ("out","ss","Faktor keamanan slip Tc / Tq","={Tc}/{Tq}","-","Disarankan >= 1.5 - 2"),
+ ("sec","Tegangan"),
+ ("out","sh","Tegangan keliling di lubang naf p (D^2+d^2)/(D^2-d^2)","={pc}*({D}^2+{d}^2)/({D}^2-{d}^2)","MPa"),
+ ("out","she","Tegangan setara Tresca naf 2 p D^2/(D^2-d^2)","=2*{pc}*{D}^2/({D}^2-{d}^2)","MPa"),
+ ("out","SFh","Faktor keamanan naf Sy / sigma","={Sy}/{she}","-"),
+ ("out","sse","Tegangan tekan poros p (d^2+di^2)/(d^2-di^2)","={pc}*({d}^2+{di}^2)/({d}^2-{di}^2)","MPa"),
+ ("out","SFs","Faktor keamanan poros Sys / sigma","={Sys}/{sse}","-"),
+ ("sec","Perakitan"),
+ ("out","dT","Pemanasan naf (dl + celah) / (alpha d)","=({dl}+{cl})/({al}*{d})","K","Tambahan di atas suhu lingkungan"),
+ ("out","ok","Status",'=IF(AND({ss}>=1.5,{SFh}>=1.2,{SFs}>=1.2),"AMAN","PERIKSA (slip, tegangan naf, atau poros)")',""),
+], ["Teori Lame, bahan elastis, panjang sambungan cukup panjang. Konsentrasi tegangan di tepi naf & fretting tidak dicek.", "Gunakan toleransi ISO (mis. H7/s6, H7/u6) sesuai dl; kekasaran dikurangkan dari interferensi."])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
