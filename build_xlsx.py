@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi, BantalanLanjut, Pelumasan, Getaran, BejanaTekan, PorosTransmisi, GearTrain, PegasMajemuk, BautDinamis.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi, BantalanLanjut, Pelumasan, Getaran, BejanaTekan, PorosTransmisi, GearTrain, PegasMajemuk, BautDinamis, NafKerucut, PegasKerucut.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -1782,6 +1782,66 @@ ws.column_dimensions["F"].width = 18
 for c in "GHIJ": ws.column_dimensions[c].width = 12
 put_table(ws, 4, 6, ["Kelas","Sp","Sy","Sut","Se (ulir digulung)"], [list(x) for x in GR])
 dv = DataValidation(type="list", formula1="=$F$5:$F$8", allow_blank=False); ws.add_data_validation(dv); dv.add(a["gr"])
+
+# ================= Naf kerucut & pegas kerucut =================
+sheet("NafKerucut", "SAMBUNGAN POROS-NAF KERUCUT (taper fit dengan mur penarik)", [
+ ("sec","Data"),
+ ("in","T","Torsi yang harus ditransmisikan",400,"N.m"),
+ ("in","fs","Faktor servis / keamanan slip",1.5,"-"),
+ ("in","d1","Diameter kecil kerucut",40,"mm"),
+ ("in","C","Kemiringan kerucut (perubahan diameter / panjang)",0.1,"-","1:10 = 0.1; 1:5 = 0.2; 1:20 = 0.05"),
+ ("in","L","Panjang dudukan kerucut",50,"mm"),
+ ("in","Dh","Diameter luar naf",80,"mm"),
+ ("in","mu","Koefisien gesek",0.12,"-","Baja kering 0.12; berminyak 0.08"),
+ ("in","Fa","Gaya aksial dari mur penarik",40000,"N"),
+ ("in","Sy","Tegangan luluh naf",350,"MPa"),
+ ("sec","Geometri"),
+ ("out","d2","Diameter besar d1 + C L","={d1}+{C}*{L}","mm"),
+ ("out","dm","Diameter rata-rata","=({d1}+{d2})/2","mm"),
+ ("out","al","Setengah sudut kerucut atan(C/2)","=DEGREES(ATAN({C}/2))","deg"),
+ ("out","A","Luas kontak pi dm L / cos(alpha)","=PI()*{dm}*{L}/COS(RADIANS({al}))","mm2"),
+ ("sec","Kapasitas"),
+ ("out","f","Faktor gaya aksial sin a + mu cos a","=SIN(RADIANS({al}))+{mu}*COS(RADIANS({al}))","-"),
+ ("out","N","Gaya normal N = Fa / faktor","={Fa}/{f}","N"),
+ ("out","pc","Tekanan kontak N/A","={N}/{A}","MPa"),
+ ("out","Tc","Torsi kapasitas mu N dm /2","={mu}*{N}*{dm}/2000","N.m"),
+ ("out","ss","Faktor keamanan slip Tc / T","={Tc}/{T}","-"),
+ ("out","Fr","Gaya aksial minimum untuk T fs","=2*1000*{T}*{fs}/({mu}*{dm})*{f}","N"),
+ ("out","Fp","Gaya lepas (melepas kerucut) N (mu cos a - sin a)","={N}*({mu}*COS(RADIANS({al}))-SIN(RADIANS({al})))","N","Negatif = kerucut terlepas sendiri (tidak self-holding)"),
+ ("sec","Tegangan naf"),
+ ("out","sh","Tegangan keliling pc (Dh^2+dm^2)/(Dh^2-dm^2)","={pc}*({Dh}^2+{dm}^2)/({Dh}^2-{dm}^2)","MPa"),
+ ("out","she","Tegangan setara Tresca 2 pc Dh^2/(Dh^2-dm^2)","=2*{pc}*{Dh}^2/({Dh}^2-{dm}^2)","MPa"),
+ ("out","SFh","Faktor keamanan naf Sy / sigma","={Sy}/{she}","-"),
+ ("out","sl","Self-holding (mu > tan alpha)",'=IF({mu}>TAN(RADIANS({al})),"Ya","TIDAK - perlu penguncian")',""),
+ ("out","ok","Status",'=IF(AND({ss}>={fs},{SFh}>=1.5,{mu}>TAN(RADIANS({al}))),"AMAN","PERIKSA (slip, tegangan naf, atau self-holding)")',""),
+], ["Pendekatan elastis, gesek konstan. Hasil sensitif terhadap mu dan kualitas permukaan; kunci kecil (pasak) sering ditambahkan sebagai pengaman.", "Kemiringan kerucut standar: Morse, metrik 1:20, 1:10 (shaft ends), 1:30; pilih sesuai standar yang dipakai."])
+
+sheet("PegasKerucut", "PEGAS ULIR KERUCUT (conical compression spring)", [
+ ("sec","Data"),
+ ("in","d","Diameter kawat",3,"mm"),
+ ("in","D1","Diameter rata-rata lilitan kecil",20,"mm"),
+ ("in","D2","Diameter rata-rata lilitan besar",40,"mm"),
+ ("in","Na","Lilitan aktif",6,"-"),
+ ("in","ec","Lilitan mati ujung",1,"-","Total untuk kedua ujung"),
+ ("in","L0","Panjang bebas",60,"mm"),
+ ("in","F","Gaya kerja",60,"N"),
+ ("in","G","Modulus geser",79300,"MPa"),
+ ("in","Ssy","Tegangan geser izin",700,"MPa"),
+ ("sec","Kekakuan & defleksi"),
+ ("out","k","Kekakuan awal G d^4 /(2 Na (D1+D2)(D1^2+D2^2))","={G}*{d}^4/(2*{Na}*({D1}+{D2})*({D1}^2+{D2}^2))","N/mm"),
+ ("out","y","Defleksi linear F/k","={F}/{k}","mm","Pegas kerucut menjadi progresif bila lilitan besar mulai menumpuk"),
+ ("out","nes","Lilitan dapat masuk satu sama lain (telescoping)",'=IF(({D2}-{D1})/(2*{Na})>={d},"Ya","Tidak")',"","Selisih radial per lilitan >= d"),
+ ("out","Hs","Tinggi blok","=IF({nes}=\"Ya\",({ec}+1)*{d},({Na}+{ec})*{d})","mm"),
+ ("out","dmax","Defleksi maksimum L0 - Hs","={L0}-{Hs}","mm"),
+ ("out","Fs","Gaya saat blok (estimasi linear)","={k}*{dmax}","N"),
+ ("sec","Tegangan"),
+ ("out","C2","Indeks lilitan besar D2/d","={D2}/{d}","-"),
+ ("out","Kw","Faktor Wahl","=(4*{C2}-1)/(4*{C2}-4)+0.615/{C2}","-"),
+ ("out","t","Tegangan geser maks pada F","={Kw}*8*{F}*{D2}/(PI()*{d}^3)","MPa"),
+ ("out","SF","Faktor keamanan","={Ssy}/{t}","-"),
+ ("out","ts","Tegangan pada gaya blok","={Kw}*8*{Fs}*{D2}/(PI()*{d}^3)","MPa"),
+ ("out","ok","Status",'=IF(AND({SF}>=1.2,{y}<={dmax}),"AMAN","PERIKSA (tegangan atau defleksi > batas blok)")',""),
+], ["Rumus kekakuan dengan teori Castigliano untuk pegas kerucut (lilitan dianggap hampir datar). Karakter progresif dari tumpukan lilitan bertahap tidak dimodel.", "Fatigue dan penumpukan lilitan tidak dicek; untuk pegas telescoping gunakan jumlah lilitan mati yang sesuai."])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
