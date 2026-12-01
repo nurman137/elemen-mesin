@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -1351,6 +1351,72 @@ sheet("Pena", "PENA (cross pin / dowel / pena tirus) - sambungan poros-naf", [
  ("out","tna","Geser izin poros Ss / (2 SF)","={Ss}/(2*{SF})","MPa"),
  ("out","ok","Status",'=IF(AND({tp}<={tpa},{ts}<={tsa},{th}<={tha},{tn}<={tna}),"AMAN","TIDAK AMAN - perbesar pena / bahan")',""),
 ], ["Pena melintang menembus poros dan naf (cross pin). Pena tirus 1:50 perlu dipakai bersama diameter rata-rata.", "Konsentrasi tegangan di lubang poros dan fatigue tidak dicek. Untuk pasak/kunci lihat sheet Pasak."])
+
+# ================= Las tumpul & fillet torsi =================
+sheet("LasTumpul", "LAS TUMPUL (butt weld) - tarik/tekan, geser, momen", [
+ ("sec","Data"),
+ ("in","t","Tebal pelat (throat las penetrasi penuh)",10,"mm","Throat = tebal pelat tertipis"),
+ ("in","l","Panjang las",150,"mm"),
+ ("in","F","Gaya normal pada las (tarik +)",50000,"N"),
+ ("in","V","Gaya geser pada las",10000,"N"),
+ ("in","M","Momen lentur pada las (sumbu tegak lurus tebal)",3000000,"N.mm"),
+ ("in","Sy","Tegangan luluh terlemah (pelat/elektroda)",250,"MPa"),
+ ("in","ph","Faktor efisiensi sambungan",1,"-","1.0 inspeksi penuh; 0.85-0.9 sebagian; 0.7 tanpa inspeksi"),
+ ("in","SF","Faktor keamanan",1.5,"-"),
+ ("sec","Hasil"),
+ ("out","A","Luas throat t l","={t}*{l}","mm2"),
+ ("out","Z","Modulus penampang t l^2/6","={t}*{l}^2/6","mm3"),
+ ("out","s1","Tegangan normal akibat F","={F}/{A}","MPa"),
+ ("out","s2","Tegangan lentur akibat M","={M}/{Z}","MPa"),
+ ("out","sg","Tegangan normal total (maks)","=ABS({s1})+ABS({s2})","MPa"),
+ ("out","tg","Tegangan geser V/(t l)","={V}/{A}","MPa"),
+ ("out","sv","Tegangan von Mises","=SQRT({sg}^2+3*{tg}^2)","MPa"),
+ ("out","sa","Tegangan izin Sy phi / SF","={Sy}*{ph}/{SF}","MPa"),
+ ("out","n","Faktor keamanan aktual","={Sy}*{ph}/{sv}","-"),
+ ("out","ok","Status",'=IF({sv}<={sa},"AMAN","TIDAK AMAN - perbesar tebal/panjang las")',""),
+], ["Las penetrasi penuh dengan kualitas inspeksi baik hampir sekuat logam induk; reinforcement dikikis bila beban fatigue.", "Konsentrasi tegangan di toe las dan fatigue tidak dicek. Tegangan izin AISC: tarik 0.6 Sy, geser 0.4 Sy."])
+
+LP = ["Dua las sejajar (b, d)","Persegi empat sisi (b, d)"]
+ws, a = sheet("LasTorsi", "LAS SUDUT BEBAN EKSENTRIS DALAM BIDANG (torsi + geser langsung)", [
+ ("sec","Data"),
+ ("in","pt","Pola las (dropdown)",LP[0],"","Tabel di kanan (F4)"),
+ ("in","F","Beban geser F",8000,"N"),
+ ("in","e","Eksentrisitas (jarak F ke titik berat las)",150,"mm"),
+ ("in","b","Dimensi horizontal b",80,"mm"),
+ ("in","d","Dimensi vertikal d",120,"mm"),
+ ("in","h","Kaki las (leg)",6,"mm"),
+ ("in","tp","Tebal pelat tertipis",12,"mm"),
+ ("in","el","Elektroda (dropdown)",ELEK[1][0],"","Tabel di F11"),
+ ("in","SF","Faktor keamanan",1,"-","0.30 Sut sudah memasukkan margin"),
+ ("sec","Properti kelompok las (per satuan throat)"),
+ ("out","ip","Indeks pola","=MATCH({pt},$F$5:$F$6,0)","-"),
+ ("out","Aun","Panjang las total","=CHOOSE({ip},2*{d},2*({b}+{d}))","mm"),
+ ("out","Ju","Momen inersia polar satuan Ju","=CHOOSE({ip},{d}*(3*{b}^2+{d}^2)/6,({b}+{d})^3/6)","mm3"),
+ ("out","t","Throat t = 0.707 h","=0.707*{h}","mm"),
+ ("out","A","Luas throat A = t x panjang","={t}*{Aun}","mm2"),
+ ("out","J","J = t Ju","={t}*{Ju}","mm4"),
+ ("out","M","Momen puntir M = F e","={F}*{e}","N.mm"),
+ ("sec","Tegangan di titik terjauh"),
+ ("out","ta1","Geser primer F/A","={F}/{A}","MPa"),
+ ("out","rr","Jarak titik terjauh sqrt((b/2)^2+(d/2)^2)","=SQRT(({b}/2)^2+({d}/2)^2)","mm"),
+ ("out","tx","Komponen horizontal M (d/2)/J","={M}*({d}/2)/{J}","MPa"),
+ ("out","ty","Komponen vertikal F/A + M (b/2)/J","={ta1}+{M}*({b}/2)/{J}","MPa"),
+ ("out","tr","Resultan sqrt(tx^2+ty^2)","=SQRT({tx}^2+{ty}^2)","MPa","Dengan arah momen & geser dianggap searah (konservatif)"),
+ ("sec","Kekuatan"),
+ ("out","ie","Baris elektroda","=MATCH({el},$F$12:$F$15,0)","-"),
+ ("out","Sut","Kekuatan tarik elektroda","=INDEX($G$12:$G$15,{ie})","MPa"),
+ ("out","tall","Geser izin 0.30 Sut / SF","=0.3*{Sut}/{SF}","MPa"),
+ ("out","n","Rasio cadangan tegangan izin / resultan","={tall}/{tr}","-"),
+ ("out","hreq","Kaki las minimum yang diperlukan","={h}*{tr}/{tall}","mm"),
+ ("out","hmin","Kaki minimum AWS menurut tebal pelat","=IF({tp}<=6,3,IF({tp}<=12,5,IF({tp}<=19,6,8)))","mm"),
+ ("out","ok","Status",'=IF(AND({tr}<={tall},{h}>={hmin}),"AMAN","TIDAK AMAN - perbesar kaki/dimensi las atau kurangi e")',""),
+], ["Metode Shigley Tabel 9-1 (torsi dalam bidang), tanpa fatigue. Dua pola: dua las sejajar vertikal, dan segi empat tertutup.", "Untuk beban bending luar bidang dua las sejajar gunakan sheet Las."])
+ws.column_dimensions["F"].width = 30
+for c in "GH": ws.column_dimensions[c].width = 14
+put_table(ws, 4, 6, ["Pola las"], [[x] for x in LP], editable=False)
+put_table(ws, 11, 6, ["Elektroda","Sut (MPa)","Sy (MPa)"], [list(x) for x in ELEK])
+dv = DataValidation(type="list", formula1="=$F$5:$F$6", allow_blank=False); ws.add_data_validation(dv); dv.add(a["pt"])
+dv2 = DataValidation(type="list", formula1="=$F$12:$F$15", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["el"])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
