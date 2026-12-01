@@ -15,6 +15,7 @@ Poros · Baut · Roda gigi lurus · Bantalan gelinding · Pasak · Pegas tekan �
 - `figures1.js`, `figures2.js` – ilustrasi SVG semua materi (primitif panah, dimensi, gigi, pegas)
 - `style.css` – tampilan (mendukung mode gelap & ponsel)
 - `app.js` – mesin render: input → langkah hitung → ilustrasi → kesimpulan
+- `quiz.js` – kuis per materi: soal acak, pengecekan jawaban, dan answer key (langkah perhitungan lengkap)
 - `modules.js`, `modules2.js`, `modules3.js`, `modules4.js`, `modules5.js` – data materi (rumus, substitusi angka, ilustrasi SVG, pemeriksaan)
 
 ## Menambah materi baru

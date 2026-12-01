@@ -68,13 +68,14 @@ function renderModule(m){
    '<h2>Input data</h2><div class="card"><div class="inputs" id="inputs">'+inp+'</div></div>'+
    '<h2>Calculation steps</h2>'+
    '<div class="work"><div id="steps"></div><aside class="fig"><div class="card"><div id="svgbox"></div><div class="cap" id="cap"></div></div></aside></div>'+
-   '<div id="verdict"></div><p class="foot">'+(m.note||'')+'</p>';
+   '<div id="verdict"></div><div id="quiz"></div><p class="foot">'+(m.note||'')+'</p>';
   $('#inputs').addEventListener('input',function(e){
     var k=e.target.dataset.k; if(!k) return;
     var x=parseFloat(e.target.value);
     vals[k]=isNaN(x)?0:x; update();
   });
   update(true);
+  if(window.Quiz) window.Quiz.init(m);
   window.scrollTo(0,0);
 }
 

@@ -93,3 +93,17 @@ svg .loadf{stroke:none}svg .dimf{stroke:none}
   .fig .cap{display:none}
   .main{padding:16px 14px 80px}
 }
+
+.qstep{opacity:1}
+.eq.target{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);position:relative}
+.qbadge{position:absolute;top:8px;right:10px;background:var(--accent);color:#fff;border-radius:99px;font-size:.72rem;padding:1px 8px}
+.quiz .givens{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 18px;font-size:.9rem;margin:8px 0 14px;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.quiz .q{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:12px 0}
+.quiz input[type=text]{width:150px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.qbtn{padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.qbtn:hover{border-color:var(--accent)}
+.qbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.fb.ok{color:var(--ok);font-weight:600}.fb.bad{color:var(--bad)}
+.qbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.qbar .score{margin-left:auto}
+.qkey h3{margin:.8em 0 .3em}
