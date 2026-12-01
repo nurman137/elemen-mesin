@@ -7,13 +7,28 @@ var PI=Math.PI;
 function sv(inner){
   return '<svg viewBox="0 0 420 300" role="img" xmlns="http://www.w3.org/2000/svg"><defs>'+
   '<pattern id="hatchp" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hatch)" stroke-width="2"/></pattern>'+
-  '<marker id="al" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--load)"/></marker>'+
-  '<marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dim)"/></marker>'+
+  '<marker id="al" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--load)"/></marker>'+
+  '<marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dim)"/></marker>'+
   '</defs>'+inner+'</svg>';
 }
 function T(x,y,s,cls,anchor){s=String(s).replace(/<sub>(.*?)<\/sub>/g,'<tspan baseline-shift="sub" font-size="9">$1</tspan>').replace(/<sup>(.*?)<\/sup>/g,'<tspan baseline-shift="super" font-size="9">$1</tspan>');return '<text x="'+x+'" y="'+y+'" class="'+(cls||'')+'" text-anchor="'+(anchor||'start')+'">'+s+'</text>';}
-function AL(x1,y1,x2,y2){return '<line class="load glow" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" marker-end="url(#al)"/>';}
-function AD(x1,y1,x2,y2){return '<line class="dim glow" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" marker-start="url(#ad)" marker-end="url(#ad)"/>';}
+function _head(x2,y2,ux,uy,len,w,cls){var bx=x2-ux*len,by=y2-uy*len;return '<polygon class="'+cls+'f" points="'+x2+','+y2+' '+(bx-uy*w)+','+(by+ux*w)+' '+(bx+uy*w)+','+(by-ux*w)+'"/>';}
+function AL(x1,y1,x2,y2){var dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,h=Math.min(11,L*0.5);
+  return '<line class="load glow" x1="'+x1+'" y1="'+y1+'" x2="'+(x2-ux*h*0.8)+'" y2="'+(y2-uy*h*0.8)+'"/>'+_head(x2,y2,ux,uy,h,h*0.36,'load');}
+function AD(x1,y1,x2,y2){var dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,h=L<24?0:8,nx=-uy*4.5,ny=ux*4.5;
+  var s='<line class="dim glow" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';
+  s+='<line class="dim" x1="'+(x1-nx)+'" y1="'+(y1-ny)+'" x2="'+(x1+nx)+'" y2="'+(y1+ny)+'"/><line class="dim" x1="'+(x2-nx)+'" y1="'+(y2-ny)+'" x2="'+(x2+nx)+'" y2="'+(y2+ny)+'"/>';
+  if(h){s+=_head(x1,y1,-ux,-uy,h,h*0.36,'dim')+_head(x2,y2,ux,uy,h,h*0.36,'dim');}
+  return s;}
+// roda gigi bergigi trapesium
+function GEARP(cx,cy,r,z,cls){var zv=Math.max(8,Math.min(z,Math.round(r/2.4))), h=clamp(r*0.11,2.5,6), p=2*PI/zv, pts=[];
+  for(var k=0;k<zv;k++){var a=k*p; [[-0.34,-h],[-0.16,h],[0.16,h],[0.34,-h]].forEach(function(q){var rr=r+q[1],aa=a+q[0]*p*0.95;pts.push((cx+rr*Math.cos(aa)).toFixed(1)+','+(cy+rr*Math.sin(aa)).toFixed(1));});}
+  return '<polygon class="'+(cls||'fl')+'" points="'+pts.join(' ')+'" stroke-linejoin="round"/>';}
+// pegas ulir tampak samping (gulungan depan berbentuk S)
+function COIL(cx,top,bot,R,n,wire,cls){var s='',p=(bot-top)/n;
+  for(var k=0;k<n;k++){var y=top+k*p;
+    s+='<path d="M'+(cx-R)+' '+(y+p*0.85)+' C'+(cx-R*0.45)+' '+(y+p*1.15)+' '+(cx+R*0.45)+' '+(y-p*0.15)+' '+(cx+R)+' '+(y+p*0.15)+'" fill="none" stroke="'+(cls||'var(--ink)')+'" stroke-width="'+wire+'" stroke-linecap="round"/>';}
+  return s;}
 function G(g,inner){return '<g class="g" data-g="'+g+'">'+inner+'</g>';}
 function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
 var STD=[6,8,10,12,14,15,16,18,19,20,22,24,25,28,30,32,35,38,40,42,45,48,50,55,60,65,70,75,80,85,90,95,100,110,120,130,140,150];
@@ -351,5 +366,5 @@ MODULES.push({
 });
 
 window.MODULES=MODULES;
-window.MH={sv:sv,T:T,AL:AL,AD:AD,G:G,clamp:clamp,row:row,chk:chk,f:f,PI:PI,stdD:stdD};
+window.MH={_head:_head,GEARP:GEARP,COIL:COIL,sv:sv,T:T,AL:AL,AD:AD,G:G,clamp:clamp,row:row,chk:chk,f:f,PI:PI,stdD:stdD};
 })();

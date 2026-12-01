@@ -74,13 +74,14 @@ svg .load{stroke:var(--load);stroke-width:2.4;fill:none}
 svg .loadf{fill:var(--load)}
 svg .dim{stroke:var(--dim);stroke-width:1.4;fill:none}
 svg .dimf{fill:var(--dim)}
-svg text{fill:var(--ink);font:12px system-ui,sans-serif}
+svg text{fill:var(--ink);font:11.5px system-ui,sans-serif;paint-order:stroke fill;stroke:var(--card);stroke-width:3.2px;stroke-linejoin:round}
 svg text.tl{fill:var(--load);font-weight:600}
 svg text.td{fill:var(--dim);font-weight:600}
 svg .thin{stroke:var(--muted);stroke-width:1;fill:none;stroke-dasharray:4 3}
-svg .g{opacity:.28;transition:opacity .25s}
+svg .g{opacity:.36;transition:opacity .25s}
 svg .g.on{opacity:1}
-svg .g.on .glow{stroke-width:3.4}
+svg .g.on .glow{stroke-width:2.8}
+svg .loadf{stroke:none}svg .dimf{stroke:none}
 @media (max-width:1000px){
   .layout{grid-template-columns:1fr}
   .menu-btn{display:inline-block}
