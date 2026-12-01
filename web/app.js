@@ -21,12 +21,12 @@ var current=null, vals={}, activeStep=0, observer=null;
 
 // ---------- navigasi ----------
 function buildNav(){
-  var nav=$('#nav'), html='<a href="#/" data-id="">Beranda</a>';
+  var nav=$('#nav'), html='<a href="#" data-id="">Beranda</a>';
   CATS.forEach(function(c){
     var m=mods.filter(function(x){return x.cat===c;});
     if(!m.length) return;
     html+='<h4>'+esc(c)+'</h4>';
-    m.forEach(function(x){html+='<a href="#/'+x.id+'" data-id="'+x.id+'">'+esc(x.title)+'</a>';});
+    m.forEach(function(x){html+='<a href="#'+x.id+'" data-id="'+x.id+'">'+esc(x.title)+'</a>';});
   });
   nav.innerHTML=html;
 }
@@ -38,7 +38,7 @@ function markNav(id){
 function renderHome(){
   current=null; markNav('');
   var tiles=mods.map(function(m){
-    return '<a class="tile" href="#/'+m.id+'"><div class="card"><span class="pill">'+esc(m.cat)+'</span><h3 style="margin:.4em 0 .2em">'+esc(m.title)+'</h3><div style="color:var(--muted);font-size:.9rem">'+esc(m.summary)+'</div></div></a>';
+    return '<a class="tile" href="#'+m.id+'"><div class="card"><span class="pill">'+esc(m.cat)+'</span><h3 style="margin:.4em 0 .2em">'+esc(m.title)+'</h3><div style="color:var(--muted);font-size:.9rem">'+esc(m.summary)+'</div></div></a>';
   }).join('');
   $('#main').innerHTML=
    '<div class="home"><h1>Learn Machine Elements</h1>'+
@@ -148,7 +148,7 @@ function observe(){
 
 // ---------- router ----------
 function route(){
-  var id=(location.hash||'#/').replace(/^#\//,'');
+  var id=(location.hash||'#/').replace(/^#\/?/,'');
   var m=mods.filter(function(x){return x.id===id;})[0];
   if(m) renderModule(m); else renderHome();
   $('#nav').classList.remove('open');
