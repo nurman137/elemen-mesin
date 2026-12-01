@@ -15,7 +15,7 @@ window.fmt=fmt;
 function $(sel,el){return (el||document).querySelector(sel);}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 
-var CATS=['Dasar perhitungan','Sambungan','Transmisi daya','Penumpu & pegas'];
+var CATS=['Basic calculation','Joints','Power transmission','Support & spring'];
 var mods=window.MODULES||[];
 var current=null, vals={}, activeStep=0, observer=null;
 
@@ -41,11 +41,11 @@ function renderHome(){
     return '<a class="tile" href="#/'+m.id+'"><div class="card"><span class="pill">'+esc(m.cat)+'</span><h3 style="margin:.4em 0 .2em">'+esc(m.title)+'</h3><div style="color:var(--muted);font-size:.9rem">'+esc(m.summary)+'</div></div></a>';
   }).join('');
   $('#main').innerHTML=
-   '<div class="home"><h1>Belajar Elemen Mesin</h1>'+
-   '<p class="lead">Pelajari perhitungan elemen mesin <b>selangkah demi selangkah</b>. Setiap materi punya input yang bisa Anda ubah, tahapan hitung lengkap dengan substitusi angka, dan ilustrasi yang menyorot bagian mesin yang sedang dibahas.</p>'+
-   '<div class="card concept"><b>Cara belajar:</b><ol style="margin:.4em 0 0;padding-left:1.2em"><li>Pilih materi di menu kiri.</li><li>Baca ide dasarnya, lalu ubah input dan perhatikan hasilnya.</li><li>Gulir langkah demi langkah &mdash; ilustrasi di samping menyorot bagian yang sesuai.</li><li>Tutup dengan membaca <i>kesimpulan &amp; pemeriksaan</i> di akhir.</li></ol></div>'+
+   '<div class="home"><h1>Learn Machine Elements</h1>'+
+   '<p class="lead">Pelajari calculation machine elements <b>selangkah demi selangkah</b>. Setiap materi punya input yang bisa Anda ubah, tahapan hitung lengkap dengan substitusi angka, dan ilustrasi yang menyorot bagian machine yang moderate dibahas.</p>'+
+   '<div class="card concept"><b>Cara belajar:</b><ol style="margin:.4em 0 0;padding-left:1.2em"><li>Pilih materi di menu kiri.</li><li>Baca ide dasarnya, lalu ubah input dan perhatikan hasilnya.</li><li>Gulir langkah demi langkah &mdash; ilustrasi di samping menyorot bagian yang sesuai.</li><li>Tutup dengan membaca <i>kesimpulan &amp; check</i> di akhir.</li></ol></div>'+
    '<h2>Materi</h2><div class="grid">'+tiles+'</div>'+
-   '<p class="foot">Nilai bahan dan faktor adalah angka tipikal untuk belajar. Untuk perancangan nyata selalu rujuk standar dan katalog pabrik.</p></div>';
+   '<p class="foot">Value material dan factor adalah angka typical untuk belajar. Untuk design nyata selalu rujuk standard dan catalog manufacturer.</p></div>';
   window.scrollTo(0,0);
 }
 
@@ -56,17 +56,17 @@ function renderModule(m){
   var inp=m.inputs.map(function(i){
     var fld;
     if(i.options){
-      fld='<select data-k="'+i.id+'">'+i.options.map(function(o){return '<option value="'+o.value+'"'+(String(o.value)===String(i.value)?' selected':'')+'>'+esc(o.label)+'</option>';}).join('')+'</select>';
+      fld='<select data-k="'+i.id+'">'+i.options.map(function(o){return '<option value="'+o.value+'"'+(String(o.value)===String(i.value)?' selected':'')+'>'+esc(String(o.label).replace(/<[^>]+>/g,''))+'</option>';}).join('')+'</select>';
     } else {
       fld='<input type="number" inputmode="decimal" data-k="'+i.id+'" value="'+i.value+'"'+(i.min!=null?' min="'+i.min+'"':'')+(i.step?' step="'+i.step+'"':' step="any"')+'>';
     }
-    return '<div><label>'+esc(i.label)+'<div class="field">'+fld+'<span class="unit">'+(i.unit||'')+'</span></div></label>'+(i.hint?'<small>'+esc(i.hint)+'</small>':'')+'</div>';
+    return '<div><label>'+i.label+'<div class="field">'+fld+'<span class="unit">'+(i.unit||'')+'</span></div></label>'+(i.hint?'<small>'+i.hint+'</small>':'')+'</div>';
   }).join('');
   $('#main').innerHTML=
    '<h1>'+esc(m.title)+'</h1><p class="lead">'+esc(m.summary)+'</p>'+
-   '<div class="card concept"><b>Ide dasar</b>'+m.concept+'</div>'+
-   '<h2>Data masukan</h2><div class="card"><div class="inputs" id="inputs">'+inp+'</div></div>'+
-   '<h2>Langkah perhitungan</h2>'+
+   '<div class="card concept"><b>Basic concept</b>'+m.concept+'</div>'+
+   '<h2>Input data</h2><div class="card"><div class="inputs" id="inputs">'+inp+'</div></div>'+
+   '<h2>Calculation steps</h2>'+
    '<div class="work"><div id="steps"></div><aside class="fig"><div class="card"><div id="svgbox"></div><div class="cap" id="cap"></div></div></aside></div>'+
    '<div id="verdict"></div><p class="foot">'+(m.note||'')+'</p>';
   $('#inputs').addEventListener('input',function(e){
@@ -113,7 +113,7 @@ function update(first){
     return '<div class="chk '+(ok?'ok':'bad')+'"><span class="b">'+(ok?'✔':'✖')+'</span><div><b>'+esc(c.label)+'</b><div class="t">'+msg+'</div></div></div>';
   }).join('');
   var all=m.checks.every(function(c){try{return c.ok(vals,r);}catch(e){return false;}});
-  $('#verdict').innerHTML='<div class="card verdict"><h3>Kesimpulan &amp; pemeriksaan</h3><p>'+(m.conclude?m.conclude(vals,r,all):'')+'</p>'+chk+'</div>';
+  $('#verdict').innerHTML='<div class="card verdict"><h3>Kesimpulan &amp; check</h3><p>'+(m.conclude?m.conclude(vals,r,all):'')+'</p>'+chk+'</div>';
   drawFig();
   observe();
   window.__last={vals:vals,r:r};
