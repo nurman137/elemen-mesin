@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -944,6 +944,114 @@ put_table(ws, 16, 6, ["Jenis beban (<=10 jam/hari)","Faktor servis"], [list(x) f
 put_table(ws, 4, 10, ["Lebar standar (mm)"], [[w] for w in WIDTHS])
 dv = DataValidation(type="list", formula1="=$F$5:$F$13", allow_blank=False); ws.add_data_validation(dv); dv.add(a["prof"])
 dv2 = DataValidation(type="list", formula1="=$F$17:$F$20", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["app"])
+
+# ================= Poros luwes & Cam =================
+sheet("PorosLuwes", "POROS LUWES - puntir, kecepatan kritis lateral, poros fleksibel (kabel)", [
+ ("sec","Poros pejal/berongga - puntir"),
+ ("in","T","Torsi",150,"N.m"),
+ ("in","L","Panjang poros",800,"mm"),
+ ("in","d","Diameter luar",40,"mm"),
+ ("in","di","Diameter dalam (0 = pejal)",0,"mm"),
+ ("in","G","Modulus geser",79300,"MPa"),
+ ("in","lim","Batas puntir",0.5,"deg/m","0.25-0.5 umum; 0.0 .. lebih ketat untuk presisi"),
+ ("out","J","Momen inersia polar J","=PI()*({d}^4-{di}^4)/32","mm4"),
+ ("out","th","Sudut puntir T L /(G J)","={T}*1000*{L}/({G}*{J})","rad"),
+ ("out","thd","Sudut puntir","=DEGREES({th})","deg"),
+ ("out","thm","Sudut puntir per meter","={thd}/({L}/1000)","deg/m"),
+ ("out","kt","Kekakuan puntir G J / L","={G}*{J}/{L}/1000","N.m/rad"),
+ ("out","ta","Tegangan geser 16 T d /(pi (d^4-di^4))","=16*{T}*1000*{d}/(PI()*({d}^4-{di}^4))","MPa"),
+ ("out","okt","Status puntir",'=IF({thm}<={lim},"AMAN","TERLALU LUWES - perbesar d atau perpendek")',""),
+ ("sec","Kecepatan kritis lateral (tumpuan sederhana, 1 cakram di tengah)"),
+ ("in","E","Modulus elastis",207000,"MPa"),
+ ("in","rho","Massa jenis",7850,"kg/m3"),
+ ("in","md","Massa cakram/rotor di tengah",10,"kg"),
+ ("in","nop","Putaran operasi",1450,"rpm"),
+ ("out","I","Momen inersia penampang I","=PI()*({d}^4-{di}^4)/64","mm4"),
+ ("out","ms","Massa poros","={rho}*PI()/4*({d}^2-{di}^2)*{L}/1000000000","kg"),
+ ("out","kb","Kekakuan lateral 48 E I / L^3","=48*{E}*{I}/{L}^3","N/mm"),
+ ("out","wn","Frekuensi kritis sqrt(k /(md + 0.4857 ms))","=SQRT({kb}*1000/({md}+0.4857*{ms}))","rad/s"),
+ ("out","nc","Putaran kritis","={wn}*60/(2*PI())","rpm"),
+ ("out","rt","Rasio n operasi / n kritis","={nop}/{nc}","-","Hindari 0.7 - 1.3"),
+ ("out","okc","Status kecepatan kritis",'=IF(OR({rt}<0.7,{rt}>1.3),"AMAN","DEKAT KECEPATAN KRITIS")',""),
+ ("sec","Poros fleksibel (kabel) - data katalog"),
+ ("in","Tr","Torsi nominal kabel (katalog)",3,"N.m"),
+ ("in","Rm","Radius lengkung minimum (katalog)",150,"mm"),
+ ("in","R","Radius lengkung terpasang",300,"mm"),
+ ("in","Pf","Daya yang ditransmisikan",0.15,"kW"),
+ ("in","nf","Putaran kabel",1000,"rpm"),
+ ("in","fs","Faktor servis",1.5,"-"),
+ ("out","Tn","Torsi diperlukan fs * 9549 P / n","={fs}*9549*{Pf}/{nf}","N.m"),
+ ("out","kbd","Faktor penurunan lengkung min(1; R/Rm)","=MIN(1,{R}/{Rm})","-","Perkiraan; ikuti kurva pabrik"),
+ ("out","Tc","Torsi izin pada lengkung Tr x faktor","={Tr}*{kbd}","N.m"),
+ ("out","okf","Status kabel",'=IF(AND({R}>={Rm},{Tc}>={Tn}),"AMAN","TIDAK AMAN - radius kecil / torsi kurang")',""),
+], ["Poros luwes di sini = puntir & kecepatan kritis lentur poros, ditambah pemilihan kabel fleksibel dari katalog.", "Kecepatan kritis dihitung pendekatan Rayleigh (1 massa terpusat); beberapa cakram: gunakan Dunkerley."])
+
+CAMS = ["Harmonik sederhana (SHM)","Sikloid"]
+ws, a = sheet("Cam", "CAM & FOLLOWER translasi dengan rol - gerakan naik (rise)", [
+ ("sec","Data"),
+ ("in","law","Hukum gerak (dropdown)",CAMS[1],"","Tabel di kanan (F2)"),
+ ("in","h","Langkah naik",15,"mm"),
+ ("in","be","Sudut naik beta",90,"deg"),
+ ("in","n","Putaran cam",600,"rpm"),
+ ("in","Rb","Radius lingkaran dasar",40,"mm"),
+ ("in","Rr","Radius rol",10,"mm"),
+ ("in","mf","Massa ekuivalen follower",0.3,"kg"),
+ ("in","ks","Kekakuan pegas",3,"N/mm"),
+ ("in","Fo","Gaya awal pegas",20,"N"),
+ ("sec","Gerak"),
+ ("out","il","Indeks hukum gerak","=MATCH({law},$F$2:$F$3,0)","-"),
+ ("out","w","Kecepatan sudut cam","=2*PI()*{n}/60","rad/s"),
+ ("out","br","Beta","=RADIANS({be})","rad"),
+ ("out","Rp","Radius lingkaran pitch Rb + Rr","={Rb}+{Rr}","mm"),
+ ("out","vmax","Kecepatan follower maks","=CHOOSE({il},PI()*{h}*{w}/(2*{br}),2*{h}*{w}/{br})","mm/s"),
+ ("out","amax","Percepatan maks","=CHOOSE({il},PI()^2*{h}*{w}^2/(2*{br}^2),2*PI()*{h}*{w}^2/{br}^2)","mm/s2"),
+ ("out","jmax","Jerk maks",'=IF({il}=2,4*PI()^2*{h}*{w}^3/{br}^3,"tak hingga (kejut)")',"mm/s3"),
+ ("out","pmax","Sudut tekan maksimum (tabel)","=MAX($K$6:$K$26)","deg"),
+ ("out","rmin","Radius lengkung pitch minimum (tabel)","=MIN($L$6:$L$26)","mm"),
+ ("out","mg","Margin gaya pegas minimum (tabel)","=MIN($M$6:$M$26)","N"),
+ ("sec","Pemeriksaan"),
+ ("out","c1","Sudut tekan <= 30 deg",'=IF({pmax}<=30,"OK","SUDUT TEKAN TINGGI - perbesar Rb")',""),
+ ("out","c2","Radius lengkung > radius rol",'=IF({rmin}>{Rr},"OK","UNDERCUT - kecilkan rol/perbesar Rb")',""),
+ ("out","c3","Pegas menjaga kontak",'=IF({mg}>0,"OK","FOLLOWER LOMPAT - tambah pegas")',""),
+ ("out","ok","Status",'=IF(AND({c1}="OK",{c2}="OK",{c3}="OK"),"AMAN","PERIKSA butir di atas")',""),
+], ["Hanya fase naik (rise); dwell/return simetris. Tabel & grafik di kanan menampilkan s, v, a, sudut tekan, radius lengkung.", "Follower rol translasi sejajar sumbu (offset 0). Tegangan kontak (Hertz) belum dicek."])
+ws.column_dimensions["F"].width = 28
+for c in "GHIJKLM": ws.column_dimensions[c].width = 13
+put_table(ws, 1, 6, ["Hukum gerak"], [[x] for x in CAMS], editable=False)
+for r in (2,3):
+    pass
+hdr = ["theta (deg)","x = theta/beta","s (mm)","v (mm/s)","a (mm/s2)","Sudut tekan (deg)","Radius pitch (mm)","Margin pegas (N)"]
+for j, hh in enumerate(hdr):
+    c = ws.cell(5, 6 + j, hh); c.font = Font(bold=True, color="FFFFFF"); c.fill = HEAD_FILL; c.border = BOX
+    c.alignment = Alignment(wrap_text=True, horizontal="center")
+il, hh_, br_, w_, Rp_, be_ = a["il"], a["h"], a["br"], a["w"], a["Rp"], a["be"]
+mf_, ks_, Fo_ = a["mf"], a["ks"], a["Fo"]
+for k in range(21):
+    r = 6 + k
+    ws[f"F{r}"] = f"=G{r}*{be_}"
+    ws[f"G{r}"] = k / 20
+    ws[f"H{r}"] = f"={hh_}*CHOOSE({il},(1-COS(PI()*G{r}))/2,G{r}-SIN(2*PI()*G{r})/(2*PI()))"
+    sp = f"({hh_}/{br_}*CHOOSE({il},PI()/2*SIN(PI()*G{r}),1-COS(2*PI()*G{r})))"
+    spp = f"({hh_}/{br_}^2*CHOOSE({il},PI()^2/2*COS(PI()*G{r}),2*PI()*SIN(2*PI()*G{r})))"
+    ws[f"I{r}"] = f"={sp}*{w_}"
+    ws[f"J{r}"] = f"={spp}*{w_}^2"
+    ws[f"K{r}"] = f"=DEGREES(ATAN(ABS({sp})/({Rp_}+H{r})))"
+    den = f"(({Rp_}+H{r})^2+2*{sp}^2-({Rp_}+H{r})*{spp})"
+    ws[f"L{r}"] = f"=IF({den}>0,(({Rp_}+H{r})^2+{sp}^2)^1.5/{den},1000000)"
+    ws[f"M{r}"] = f"={Fo_}+{ks_}*H{r}+{mf_}*J{r}/1000"
+    for col in "FGHIJKLM":
+        ws[f"{col}{r}"].number_format = "0.00"; ws[f"{col}{r}"].border = BOX
+        if col != "G": ws[f"{col}{r}"].fill = OUT_FILL
+dv = DataValidation(type="list", formula1="=$F$2:$F$3", allow_blank=False); ws.add_data_validation(dv); dv.add(a["law"])
+from openpyxl.chart import ScatterChart, Reference, Series
+for title, col, anchor in (("Perpindahan s (mm)", 8, "F29"), ("Percepatan a (mm/s2)", 10, "F46")):
+    ch = ScatterChart(); ch.title = title; ch.style = 13; ch.height = 7.5; ch.width = 16
+    ch.x_axis.title = "theta (deg)"; ch.legend = None
+    xs = Reference(ws, min_col=6, min_row=6, max_row=26)
+    ys = Reference(ws, min_col=col, min_row=6, max_row=26)
+    se = Series(ys, xs, title=title); se.marker.symbol = "none"; ch.series.append(se)
+    ch.x_axis.delete = False; ch.y_axis.delete = False
+    ws.add_chart(ch, anchor)
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
