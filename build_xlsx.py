@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -1052,6 +1052,83 @@ for title, col, anchor in (("Perpindahan s (mm)", 8, "F29"), ("Percepatan a (mm/
     se = Series(ys, xs, title=title); se.marker.symbol = "none"; ch.series.append(se)
     ch.x_axis.delete = False; ch.y_axis.delete = False
     ws.add_chart(ch, anchor)
+
+# ================= Batang torsi & ulir daya =================
+sheet("BatangTorsi", "PEGAS BATANG TORSI (torsion bar) - batang bulat pejal / berongga", [
+ ("sec","Data"),
+ ("in","d","Diameter luar batang",22,"mm"),
+ ("in","di","Diameter dalam (0 = pejal)",0,"mm"),
+ ("in","L","Panjang efektif",900,"mm"),
+ ("in","G","Modulus geser",79300,"MPa"),
+ ("in","r","Panjang lengan beban",300,"mm"),
+ ("in","F","Gaya kerja pada ujung lengan",2500,"N"),
+ ("in","Ssy","Tegangan geser izin",700,"MPa","Prasetel baja pegas ~700 - 1000; tanpa prasetel ~ 500"),
+ ("in","thl","Batas sudut puntir",40,"deg","Dari sudut kerja yang diizinkan"),
+ ("sec","Hasil"),
+ ("out","J","Momen inersia polar J","=PI()*({d}^4-{di}^4)/32","mm4"),
+ ("out","T","Torsi T = F r","={F}*{r}","N.mm"),
+ ("out","kt","Kekakuan puntir G J / L","={G}*{J}/{L}","N.mm/rad"),
+ ("out","th","Sudut puntir T L /(G J)","={T}/{kt}","rad"),
+ ("out","thd","Sudut puntir","=DEGREES({th})","deg"),
+ ("out","y","Defleksi di ujung lengan th r","={th}*{r}","mm"),
+ ("out","kw","Kekakuan pada ujung lengan F / y","={F}/{y}","N/mm"),
+ ("out","tau","Tegangan geser 16 T d /(pi (d^4-di^4))","=16*{T}*{d}/(PI()*({d}^4-{di}^4))","MPa"),
+ ("out","SF","Faktor keamanan Ssy / tau","={Ssy}/{tau}","-"),
+ ("out","U","Energi tersimpan 0.5 T th","=0.5*{T}*{th}/1000","J"),
+ ("out","ok","Status",'=IF(AND({SF}>=1,{thd}<={thl}),"AMAN","PERIKSA (tegangan tinggi atau sudut puntir > batas)")',""),
+], ["Ujung batang (serration/heksagon) menimbulkan konsentrasi tegangan; panjang efektif perlu menambah bagian ujung.", "Fatigue tidak dicek; prasetel (presetting) searah beban meningkatkan umur."])
+
+THREADS = [("Persegi (square)",0),("ACME 29 deg",14.5),("Trapesium ISO 30 deg",15)]
+ws, a = sheet("UlirDaya", "SAMBUNGAN ULIR DAYA (power screw) - torsi, efisiensi, tegangan, tekuk", [
+ ("sec","Data"),
+ ("in","th","Tipe ulir (dropdown)",THREADS[2][0],"","Tabel di kanan (F4)"),
+ ("in","d","Diameter nominal (luar)",36,"mm"),
+ ("in","p","Pitch",6,"mm"),
+ ("in","ns","Jumlah ulir (start)",1,"-"),
+ ("in","F","Beban aksial",20000,"N"),
+ ("in","mu","Gesek ulir",0.15,"-","Baja-perunggu berminyak ~0.1 - 0.15"),
+ ("in","muc","Gesek kerah/thrust bearing",0.12,"-","0.01 bila bantalan rol"),
+ ("in","rc","Radius rata-rata kerah",25,"mm","0 bila tidak ada kerah"),
+ ("in","H","Tinggi mur",50,"mm"),
+ ("in","wr","Tebal akar ulir sebagai fraksi pitch",0.65,"-","Persegi 0.5; ACME ~0.65"),
+ ("in","Sy","Tegangan luluh poros ulir",350,"MPa"),
+ ("in","pa","Tekanan tumpu izin mur",12,"MPa","Perunggu ~ 10-17; baja-baja ~ 6-10"),
+ ("in","Lc","Panjang bebas tekan",500,"mm","Untuk cek tekuk"),
+ ("in","Kc","Faktor ujung (K)",2,"-","1 sendi-sendi; 0.5 jepit-jepit; 2 jepit-bebas"),
+ ("in","E","Modulus elastis",207000,"MPa"),
+ ("in","n","Putaran ulir",100,"rpm"),
+ ("sec","Geometri"),
+ ("out","it","Baris tipe ulir","=MATCH({th},$F$5:$F$7,0)","-"),
+ ("out","al","Setengah sudut ulir (alpha)","=INDEX($G$5:$G$7,{it})","deg"),
+ ("out","l","Lead l = ns p","={ns}*{p}","mm"),
+ ("out","dm","Diameter rata-rata d - p/2","={d}-{p}/2","mm"),
+ ("out","dr","Diameter akar d - p","={d}-{p}","mm"),
+ ("out","sec","sec alpha (setengah sudut)","=1/COS(RADIANS({al}))","-"),
+ ("sec","Torsi & efisiensi"),
+ ("out","Tu","Torsi mengangkat","={F}*{dm}/2*({l}+PI()*{mu}*{dm}*{sec})/(PI()*{dm}-{mu}*{l}*{sec})+{F}*{muc}*{rc}","N.mm"),
+ ("out","Tl","Torsi menurunkan","={F}*{dm}/2*(PI()*{mu}*{dm}*{sec}-{l})/(PI()*{dm}+{mu}*{l}*{sec})+{F}*{muc}*{rc}","N.mm"),
+ ("out","eta","Efisiensi F l /(2 pi T)","={F}*{l}/(2*PI()*{Tu})","-"),
+ ("out","sl","Swakunci (ulir saja)",'=IF(PI()*{mu}*{dm}*{sec}>{l},"Ya - swakunci","TIDAK swakunci - perlu rem")',""),
+ ("out","vv","Kecepatan gerak mur","={n}*{l}","mm/min"),
+ ("out","Pw","Daya penggerak T w","={Tu}/1000*2*PI()*{n}/60","W"),
+ ("sec","Tegangan"),
+ ("out","sg","Tegangan aksial 4 F /(pi dr^2)","=4*{F}/(PI()*{dr}^2)","MPa"),
+ ("out","tg","Tegangan geser puntir 16 T /(pi dr^3)","=16*{Tu}/(PI()*{dr}^3)","MPa"),
+ ("out","sv","Tegangan von Mises","=SQRT({sg}^2+3*{tg}^2)","MPa"),
+ ("out","SF1","Faktor keamanan Sy / sigma_vm","={Sy}/{sv}","-"),
+ ("out","nt","Jumlah ulir menahan beban H / p","={H}/{p}","-"),
+ ("out","pb","Tekanan tumpu ulir 2 F /(pi dm nt p)","=2*{F}/(PI()*{dm}*{nt}*{p})","MPa"),
+ ("out","ts","Geser akar ulir poros F /(pi dr nt wr p)","={F}/(PI()*{dr}*{nt}*{wr}*{p})","MPa"),
+ ("sec","Tekuk"),
+ ("out","lam","Kelangsingan Kc Lc /(dr/4)","={Kc}*{Lc}/({dr}/4)","-"),
+ ("out","lc","Kelangsingan batas sqrt(2 pi^2 E/Sy)","=SQRT(2*PI()^2*{E}/{Sy})","-"),
+ ("out","Fcr","Beban kritis (Euler / Johnson)","=IF({lam}>={lc},PI()^2*{E}*PI()*{dr}^4/64/({Kc}*{Lc})^2,PI()*{dr}^2/4*{Sy}*(1-{Sy}*{lam}^2/(4*PI()^2*{E})))","N"),
+ ("out","nb","Faktor keamanan tekuk","={Fcr}/{F}","-","Disarankan >= 3 - 5"),
+ ("out","ok","Status",'=IF(AND({SF1}>=2,{pb}<={pa},{nb}>=3),"AMAN","PERIKSA (tegangan, tumpu mur, atau tekuk)")',""),
+], ["Ulir tunggal sebagai pendekatan; kerah dan bantalan thrust menambah torsi. Fatigue ulir dan keausan mur tidak dicek.", "Swakunci tidak boleh diandalkan bila ada getaran - pakai rem/penahan beban."])
+ws.column_dimensions["F"].width = 28
+put_table(ws, 4, 6, ["Tipe ulir","Setengah sudut (deg)"], [list(x) for x in THREADS], editable=False)
+dv = DataValidation(type="list", formula1="=$F$5:$F$7", allow_blank=False); ws.add_data_validation(dv); dv.add(a["th"])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
