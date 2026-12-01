@@ -61,7 +61,7 @@ def sheet(title, heading, rows, notes=None):
             ws.cell(r, 1, n).font = Font(size=9, italic=True)
             r += 1
     ws.freeze_panes = "A4"
-    return ws
+    return ws, addr
 
 # ---- Petunjuk ----
 ws0 = wb.active
@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -230,6 +230,145 @@ sheet("Sabuk", "TRANSMISI SABUK (datar/V - perhitungan geometri & tarikan)", [
  ("out","T1","Tarikan sisi tegang T1","={T2}*{r}","N"),
  ("out","ok","Cek kecepatan",'=IF({v}<=30,"OK (v<=30 m/s)","Terlalu cepat untuk sabuk-V biasa")',""),
 ], ["Pilih penampang sabuk-V & jumlah sabuk dari katalog (kapasitas daya per sabuk)."])
+
+
+# ================= Helper tabel katalog =================
+def put_table(ws, row, col, headers, data, widths=None, editable=True):
+    for j, h in enumerate(headers):
+        c = ws.cell(row, col + j, h)
+        c.font = Font(bold=True, color="FFFFFF"); c.fill = HEAD_FILL; c.border = BOX
+        c.alignment = Alignment(wrap_text=True, horizontal="center")
+    for i, rowv in enumerate(data, 1):
+        for j, v in enumerate(rowv):
+            c = ws.cell(row + i, col + j, v); c.border = BOX
+            if isinstance(v, str) and v.startswith("="):
+                c.fill = OUT_FILL; c.number_format = "0.00"
+            elif editable:
+                c.fill = IN_FILL; c.font = Font(color="0000FF")
+
+APPS = [
+ ("Beban halus (kipas, blower, pompa sentrifugal)", 1.0),
+ ("Beban sedang (konveyor ringan, kompresor sentrifugal)", 1.2),
+ ("Kejut sedang (pompa torak, mesin perkakas, mixer)", 1.4),
+ ("Kejut berat (crusher, hoist, penggilingan)", 1.7),
+]
+
+# ---- Sabuk-V ----
+ws, a = sheet("SabukV", "SABUK-V - pemilihan penampang, jumlah sabuk, panjang standar", [
+ ("sec","Data"),
+ ("in","P","Daya motor",5.5,"kW"),
+ ("in","n1","Putaran puli penggerak",1450,"rpm"),
+ ("in","app","Jenis beban (dropdown)",APPS[1][0],"","Tabel faktor servis di kanan (F21)"),
+ ("in","sec","Penampang sabuk (dropdown)","B","","Z, A, B, C, D, E - lihat saran di bawah"),
+ ("in","D1","Diameter puli kecil (jarak bagi)",140,"mm"),
+ ("in","D2","Diameter puli besar",350,"mm"),
+ ("in","C","Jarak sumbu perkiraan",600,"mm","Ideal: 0.7(D1+D2) s.d. 2(D1+D2)"),
+ ("in","mu","Koefisien gesek karet-besi",0.3,"-"),
+ ("in","beta","Sudut alur sabuk",40,"deg","Standar 40"),
+ ("sec","Pemilihan"),
+ ("out","fc","Faktor servis","=VLOOKUP({app},$F$22:$G$25,2,FALSE)","-"),
+ ("out","Pd","Daya rencana Pd = fc x P","={fc}*{P}","kW"),
+ ("out","sug","Saran penampang (perkiraan)","=INDEX($F$5:$F$10,MATCH({Pd},$L$5:$L$10,1))","","Perkiraan kasar; konfirmasi dengan diagram katalog pabrik"),
+ ("out","idx","Baris katalog dipilih","=MATCH({sec},$F$5:$F$10,0)","-"),
+ ("out","dmin","Diameter puli kecil minimum penampang","=INDEX($I$5:$I$10,{idx})","mm"),
+ ("sec","Kinematika"),
+ ("out","i","Rasio","={D2}/{D1}","-"),
+ ("out","n2","Putaran puli besar","={n1}/{i}","rpm"),
+ ("out","v","Kecepatan sabuk","=PI()*{D1}*{n1}/60000","m/s"),
+ ("out","th","Sudut kontak puli kecil","=PI()-2*ASIN(({D2}-{D1})/(2*{C}))","rad"),
+ ("out","thd","Sudut kontak puli kecil","=DEGREES({th})","deg","Minimum 120 deg"),
+ ("sec","Daya per sabuk (model tarikan)"),
+ ("out","mue","Gesek efektif mu / sin(beta/2)","={mu}/SIN(RADIANS({beta}/2))","-"),
+ ("out","r","Rasio tarikan T1/T2 = e^(mue theta)","=EXP({mue}*{th})","-"),
+ ("out","Tc","Tarikan sentrifugal Tc = m v^2","=INDEX($J$5:$J$10,{idx})*{v}^2","N"),
+ ("out","T1a","Tarikan sisi tegang izin - Tc","=INDEX($K$5:$K$10,{idx})-{Tc}","N"),
+ ("out","Pb","Daya per sabuk","=MAX(0,{T1a}*(1-1/{r})*{v}/1000)","kW"),
+ ("out","Zb","Jumlah sabuk","=IF({Pb}>0,ROUNDUP({Pd}/{Pb},0),\"-\")","buah"),
+ ("sec","Panjang sabuk"),
+ ("out","Lc","Panjang hitung","=2*{C}+PI()/2*({D1}+{D2})+({D2}-{D1})^2/(4*{C})","mm"),
+ ("out","Ls","Panjang standar terdekat (>= hitung)","=INDEX($N$5:$N$24,COUNTIF($N$5:$N$24,\"<\"&{Lc})+1)","mm","Dari tabel panjang pitch (kolom N)"),
+ ("out","Ca","Jarak sumbu sebenarnya","=((2*{Ls}-PI()*({D1}+{D2}))+SQRT((2*{Ls}-PI()*({D1}+{D2}))^2-8*({D2}-{D1})^2))/8","mm"),
+ ("sec","Pemeriksaan"),
+ ("out","c1","Diameter puli kecil",'=IF({D1}>={dmin},"OK","TERLALU KECIL")',""),
+ ("out","c2","Kecepatan sabuk",'=IF({v}<=30,"OK","TERLALU CEPAT")',""),
+ ("out","c3","Sudut kontak",'=IF({thd}>=120,"OK","KURANG dari 120 deg")',""),
+ ("out","ok","Status",'=IF(AND({c1}="OK",{c2}="OK",{c3}="OK"),"AMAN","PERIKSA butir di atas")',""),
+], ["Katalog di kanan (kuning) bisa diedit sesuai katalog pabrik Anda. Model tarikan = estimasi, bukan rating resmi."])
+ws.column_dimensions["F"].width = 46
+for c in "GHIJKLM": ws.column_dimensions[c].width = 12
+ws.column_dimensions["N"].width = 16
+put_table(ws, 4, 6,
+  ["Penampang","Lebar atas (mm)","Tinggi (mm)","d min puli (mm)","Massa (kg/m)","Tarikan maks T1 (N)","Pd mulai (kW)"],
+  [["Z",10,6,50,0.06,80,0],["A",13,8,65,0.12,170,1.5],["B",17,11,115,0.19,320,5],
+   ["C",22,14,175,0.37,650,20],["D",32,19,300,0.66,1300,60],["E",38,23,450,0.96,1800,150]])
+put_table(ws, 21, 6, ["Jenis beban (<=10 jam/hari)","Faktor servis"], [list(x) for x in APPS])
+put_table(ws, 4, 14, ["Panjang pitch standar (mm)"],
+  [[x] for x in [630,710,800,900,1000,1120,1250,1400,1600,1800,2000,2240,2500,2800,3150,3550,4000,4500,5000,5600]])
+ws["F26"] = "Tambah 0.2 bila beroperasi > 16 jam/hari."; ws["F26"].font = Font(size=9, italic=True)
+dv = DataValidation(type="list", formula1="=$F$5:$F$10", allow_blank=False); ws.add_data_validation(dv); dv.add(a["sec"])
+dv2 = DataValidation(type="list", formula1="=$F$22:$F$25", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["app"])
+
+# ---- Rantai ----
+CHAINS = [  # nama, standar, pitch mm, beban putus min kN, massa kg/m
+ ("ISO 06B","ISO 606",9.525,9.0,0.41),("ISO 08B","ISO 606",12.7,17.8,0.70),("ANSI 40","ANSI B29.1",12.7,13.9,0.64),
+ ("ISO 10B","ISO 606",15.875,22.2,0.95),("ANSI 50","ANSI B29.1",15.875,21.8,1.02),
+ ("ISO 12B","ISO 606",19.05,28.9,1.25),("ANSI 60","ANSI B29.1",19.05,31.3,1.50),
+ ("ISO 16B","ISO 606",25.4,60.0,2.70),("ANSI 80","ANSI B29.1",25.4,55.6,2.60),
+ ("ISO 20B","ISO 606",31.75,95.0,3.60),("ANSI 100","ANSI B29.1",31.75,86.7,3.90),
+ ("ISO 24B","ISO 606",38.1,160.0,6.70),("ANSI 120","ANSI B29.1",38.1,124.6,5.50),
+]
+ws, a = sheet("Rantai", "RANTAI ROL - pemilihan rantai, jumlah mata, jarak sumbu", [
+ ("sec","Data"),
+ ("in","P","Daya",5.5,"kW"),
+ ("in","n1","Putaran sprocket kecil",500,"rpm"),
+ ("in","z1","Jumlah gigi sprocket kecil",19,"-","Disarankan >= 17"),
+ ("in","z2","Jumlah gigi sprocket besar",57,"-"),
+ ("in","app","Jenis beban (dropdown)",APPS[1][0],"","Tabel faktor servis di F21"),
+ ("in","chain","Rantai dipilih (dropdown)","ISO 12B","","Lihat kolom OK pada tabel katalog"),
+ ("in","Cp","Jarak sumbu rencana (dalam pitch)",40,"pitch","Ideal 30 - 50 pitch"),
+ ("in","SFmin","Faktor keamanan minimum",7,"-","6 - 10 tergantung kecepatan"),
+ ("sec","Data rantai terpilih"),
+ ("out","idx","Baris katalog","=MATCH({chain},$F$5:$F$17,0)","-"),
+ ("out","p","Pitch","=INDEX($H$5:$H$17,{idx})","mm"),
+ ("out","Q","Beban putus minimum","=INDEX($I$5:$I$17,{idx})","kN"),
+ ("out","w","Massa rantai","=INDEX($J$5:$J$17,{idx})","kg/m"),
+ ("sec","Perhitungan"),
+ ("out","fc","Faktor servis","=VLOOKUP({app},$F$22:$G$25,2,FALSE)","-"),
+ ("out","i","Rasio","={z2}/{z1}","-"),
+ ("out","n2","Putaran sprocket besar","={n1}/{i}","rpm"),
+ ("out","d1","Diameter jarak bagi sprocket kecil p/sin(180/z)","={p}/SIN(PI()/{z1})","mm"),
+ ("out","d2","Diameter jarak bagi sprocket besar","={p}/SIN(PI()/{z2})","mm"),
+ ("out","v","Kecepatan rantai","={z1}*{p}*{n1}/60000","m/s","Maks sekitar 15 m/s dengan pelumasan baik"),
+ ("out","F","Gaya tarik F = 1000 P / v","=1000*{P}/{v}","N"),
+ ("out","Fd","Gaya rencana Fd = fc F","={fc}*{F}","N"),
+ ("out","SF","Faktor keamanan = Q / Fd","={Q}*1000/{Fd}","-"),
+ ("out","Lw","Jumlah mata rantai teoretis","=2*{Cp}+({z1}+{z2})/2+(({z2}-{z1})/(2*PI()))^2/{Cp}","mata"),
+ ("out","Lr","Jumlah mata dibulatkan (genap)","=2*ROUNDUP({Lw}/2,0)","mata","Hindari mata ganjil (butuh offset link)"),
+ ("out","Cr","Jarak sumbu sebenarnya","={p}/4*(({Lr}-({z1}+{z2})/2)+SQRT(({Lr}-({z1}+{z2})/2)^2-8*(({z2}-{z1})/(2*PI()))^2))","mm"),
+ ("out","wr","Sudut kontak sprocket kecil","=180-57.3*({d2}-{d1})/{Cr}","deg","Minimum 120 deg"),
+ ("out","mass","Massa rantai total","={w}*{Lr}*{p}/1000","kg"),
+ ("sec","Pemeriksaan"),
+ ("out","rec","Rantai terkecil yang memenuhi SF (saran)",'=IFERROR(INDEX($F$5:$F$17,MATCH(1,$N$5:$N$17,0)),"tidak ada - tambah gigi/ubah rantai")',"","Terurut menurut pitch"),
+ ("out","c1","Kecepatan",'=IF({v}<=15,"OK","TERLALU CEPAT")',""),
+ ("out","c2","Gigi sprocket kecil",'=IF({z1}>=17,"OK","z1 < 17")',""),
+ ("out","c3","Sudut kontak",'=IF({wr}>=120,"OK","KURANG dari 120 deg")',""),
+ ("out","ok","Status",'=IF(AND({SF}>={SFmin},{c1}="OK",{c2}="OK",{c3}="OK"),"AMAN","PERIKSA butir di atas")',""),
+], ["Data katalog = nilai umum (min. beban putus); cek katalog pabrik sebelum membeli.", "Pelumasan, jumlah gigi sprocket besar maks ~120, dan beban dinamis perlu ditinjau terpisah."])
+ws.column_dimensions["F"].width = 46
+for c in "GHIJKLMN": ws.column_dimensions[c].width = 13
+rows = []
+for k, (nm, std, pp, q, ww) in enumerate(CHAINS):
+    r = 5 + k
+    rows.append([nm, std, pp, q, ww,
+        f"={a['z1']}*H{r}*{a['n1']}/60000",
+        f"={a['fc']}*1000*{a['P']}/K{r}",
+        f"=I{r}*1000/L{r}",
+        f"=IF(M{r}>={a['SFmin']},1,0)"])
+put_table(ws, 4, 6, ["No. rantai","Standar","Pitch (mm)","Beban putus (kN)","Massa (kg/m)",
+                      "Kecepatan (m/s)","Fd (N)","SF","OK (1/0)"], rows)
+put_table(ws, 21, 6, ["Jenis beban (<=10 jam/hari)","Faktor servis"], [list(x) for x in APPS])
+dv = DataValidation(type="list", formula1="=$F$5:$F$17", allow_blank=False); ws.add_data_validation(dv); dv.add(a["chain"])
+dv2 = DataValidation(type="list", formula1="=$F$22:$F$25", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["app"])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
