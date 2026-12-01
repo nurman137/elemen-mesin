@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -1290,6 +1290,67 @@ sheet("SambunganTekan", "SAMBUNGAN TEKAN (press/shrink fit) - tekanan kontak, to
  ("out","dT","Pemanasan naf (dl + celah) / (alpha d)","=({dl}+{cl})/({al}*{d})","K","Tambahan di atas suhu lingkungan"),
  ("out","ok","Status",'=IF(AND({ss}>=1.5,{SFh}>=1.2,{SFs}>=1.2),"AMAN","PERIKSA (slip, tegangan naf, atau poros)")',""),
 ], ["Teori Lame, bahan elastis, panjang sambungan cukup panjang. Konsentrasi tegangan di tepi naf & fretting tidak dicek.", "Gunakan toleransi ISO (mis. H7/s6, H7/u6) sesuai dl; kekasaran dikurangkan dari interferensi."])
+
+# ================= Spline & pena =================
+SPC = [("Tetap (tanpa gerak aksial)",80),("Bergeser tanpa beban",30),("Bergeser dengan beban",5)]
+ws, a = sheet("Spline", "SAMBUNGAN SPLINE (sisi lurus / involut) - tekanan permukaan & geser", [
+ ("sec","Data"),
+ ("in","T","Torsi nominal",500,"N.m"),
+ ("in","fc","Faktor servis",1.5,"-"),
+ ("in","D","Diameter luar (mayor)",48,"mm"),
+ ("in","d","Diameter dalam (minor / akar)",42,"mm"),
+ ("in","z","Jumlah gigi spline",8,"-"),
+ ("in","L","Panjang kontak (hub)",60,"mm"),
+ ("in","bw","Lebar gigi spline",8,"mm","Sisi lurus: ~0.25 D"),
+ ("in","Kl","Faktor pembagian beban antar gigi",0.75,"-","0.75 umum; 0.5 - 0.9 tergantung presisi"),
+ ("in","cn","Kondisi kerja (dropdown)",SPC[0][0],"","Tabel di kanan (F4)"),
+ ("in","Sy","Tegangan luluh poros",450,"MPa"),
+ ("in","SF","Faktor keamanan",2,"-"),
+ ("sec","Geometri efektif"),
+ ("out","dm","Diameter rata-rata (D + d)/2","=({D}+{d})/2","mm"),
+ ("out","h","Tinggi gigi efektif 0.4 (D - d)","=0.4*({D}-{d})","mm","Chamfer/radius diperhitungkan"),
+ ("out","Td","Torsi rencana fc T","={fc}*{T}","N.m"),
+ ("out","Ft","Gaya keliling pada diameter rata-rata","=2000*{Td}/{dm}","N"),
+ ("sec","Tegangan"),
+ ("out","pc","Tekanan permukaan Ft /(Kl z h L)","={Ft}/({Kl}*{z}*{h}*{L})","MPa"),
+ ("out","ic","Baris kondisi","=MATCH({cn},$F$5:$F$7,0)","-"),
+ ("out","pa","Tekanan izin","=INDEX($G$5:$G$7,{ic})","MPa"),
+ ("out","ts","Geser gigi di akar Ft /(Kl z bw L)","={Ft}/({Kl}*{z}*{bw}*{L})","MPa"),
+ ("out","tt","Geser puntir akar poros 16 Td /(pi d^3)","=16*{Td}*1000/(PI()*{d}^3)","MPa"),
+ ("out","ta","Geser izin Sy / (2 SF)","={Sy}/(2*{SF})","MPa"),
+ ("out","Lmin","Panjang kontak minimum untuk p izin","={Ft}/({Kl}*{z}*{h}*{pa})","mm"),
+ ("out","ok","Status",'=IF(AND({pc}<={pa},{ts}<={ta},{tt}<={ta}),"AMAN","TIDAK AMAN - perpanjang L / tambah gigi / pilih spline lebih besar")',""),
+], ["Metode pendekatan (Shigley/Niemann/DIN 5480). Spline involut mendistribusikan beban lebih merata daripada sisi lurus.", "Pengerasan permukaan, fretting, dan ketidaklurusan dapat menurunkan kapasitas; ikuti DIN 5480/ISO 4156 untuk final."])
+ws.column_dimensions["F"].width = 30
+put_table(ws, 4, 6, ["Kondisi","p izin (MPa)"], [list(x) for x in SPC])
+dv = DataValidation(type="list", formula1="=$F$5:$F$7", allow_blank=False); ws.add_data_validation(dv); dv.add(a["cn"])
+
+sheet("Pena", "PENA (cross pin / dowel / pena tirus) - sambungan poros-naf", [
+ ("sec","Data"),
+ ("in","T","Torsi",300,"N.m"),
+ ("in","fc","Faktor servis",1.25,"-"),
+ ("in","d","Diameter poros",40,"mm"),
+ ("in","D","Diameter luar naf",70,"mm"),
+ ("in","dp","Diameter pena",12,"mm","Pena tirus: pakai diameter rata-rata"),
+ ("in","Sp","Luluh pena",350,"MPa"),
+ ("in","Ss","Luluh poros",450,"MPa"),
+ ("in","Sh","Luluh naf",250,"MPa"),
+ ("in","SF","Faktor keamanan",2,"-"),
+ ("sec","Gaya & tegangan"),
+ ("out","Td","Torsi rencana fc T","={fc}*{T}","N.m"),
+ ("out","F","Gaya pada pena F = 2 Td / d","=2000*{Td}/{d}","N"),
+ ("out","tp","Geser pena (2 bidang) F /(2 pi dp^2/4)","={F}/(2*PI()*{dp}^2/4)","MPa"),
+ ("out","tpa","Geser izin pena 0.577 Sp / SF","=0.577*{Sp}/{SF}","MPa"),
+ ("out","ts","Tumpu pada poros F /(dp d)","={F}/({dp}*{d})","MPa"),
+ ("out","tsa","Tumpu izin poros Ss / SF","={Ss}/{SF}","MPa"),
+ ("out","t","Tebal dinding naf (D - d)/2","=({D}-{d})/2","mm"),
+ ("out","th","Tumpu pada naf (F/2)/(dp t)","=({F}/2)/({dp}*{t})","MPa"),
+ ("out","tha","Tumpu izin naf Sh / SF","={Sh}/{SF}","MPa"),
+ ("out","Zn","Modulus penampang puntir netto pi d^3/16 - dp d^2/6","=PI()*{d}^3/16-{dp}*{d}^2/6","mm3"),
+ ("out","tn","Geser puntir poros berlubang Td / Zn","={Td}*1000/{Zn}","MPa"),
+ ("out","tna","Geser izin poros Ss / (2 SF)","={Ss}/(2*{SF})","MPa"),
+ ("out","ok","Status",'=IF(AND({tp}<={tpa},{ts}<={tsa},{th}<={tha},{tn}<={tna}),"AMAN","TIDAK AMAN - perbesar pena / bahan")',""),
+], ["Pena melintang menembus poros dan naf (cross pin). Pena tirus 1:50 perlu dipakai bersama diameter rata-rata.", "Konsentrasi tegangan di lubang poros dan fatigue tidak dicek. Untuk pasak/kunci lihat sheet Pasak."])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
