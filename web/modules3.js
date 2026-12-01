@@ -4,7 +4,7 @@ var H=window.MH, sv=H.sv,T=H.T,AL=H.AL,AD=H.AD,G=H.G,clamp=H.clamp,row=H.row,chk
 var MODULES=window.MODULES, B=window.MH2;
 function rad(x){return x*PI/180;}
 function deg(x){return x*180/PI;}
-var APPS=[{label:'Smooth load (fc 1,0)',value:1.0},{label:'Moderate load (fc 1,2)',value:1.2},{label:'Shock moderate (fc 1,4)',value:1.4},{label:'Shock heavy (fc 1,7)',value:1.7}];
+var APPS=[{label:'Smooth load (fc 1,0)',value:1.0},{label:'Moderate load (fc 1,2)',value:1.2},{label:'Moderate shock (fc 1,4)',value:1.4},{label:'Shock heavy (fc 1,7)',value:1.7}];
 function toothSvgOpts(cx,cy,R,z,maxz){var c=2*PI*(R+3), d=c/(2*Math.max(Math.min(z,maxz),6));return '<circle cx="'+cx+'" cy="'+cy+'" r="'+(R+3)+'" fill="none" stroke="var(--ink)" stroke-width="6" stroke-dasharray="'+d+' '+d+'"/>';}
 
 // =====================================================================
@@ -527,7 +527,7 @@ MODULES.push({
     row('d2','d₂','Large pitch diameter pulley','p·z₂ / π',function(v,r){return f(r.p)+' × '+f(v.z2)+' / π';},function(v,r){return r.p*v.z2/PI;},'mm'),
     row('v','v','Belt speed','π·d₁·n₁ / 60000',function(v,r){return 'π × '+f(r.d1)+' × '+f(v.n1)+' / 60000';},function(v,r){return PI*r.d1*v.n1/60000;},'m/s')]},
   {title:'Teeth in contact',hl:['angle'],cap:'Minimal 6 belt teeth harus berkait pada small pulley.',
-   why:'Power diteruskan oleh teeth yang moderate berkait. Number of teeth dalam contact = z₁ × θ/(2π). Jika kurang dari 6, capacity diturunkan (factor K<sub>z</sub>).',
+   why:'Power diteruskan oleh teeth yang sedang berkait. Number of teeth dalam contact = z₁ × θ/(2π). Jika kurang dari 6, capacity diturunkan (factor K<sub>z</sub>).',
    rows:[row('th','θ','Contact angle','π − 2·asin((d₂−d₁)/(2C))',function(v,r){return 'π − 2·asin(('+f(r.d2)+'−'+f(r.d1)+')/(2×'+f(v.C)+'))';},function(v,r){return PI-2*Math.asin((r.d2-r.d1)/(2*v.C));},'rad'),
     row('zm','z<sub>m</sub>','Teeth in contact','z₁·θ / (2π)',function(v,r){return f(v.z1)+' × '+f(r.th)+' / (2π)';},function(v,r){return v.z1*r.th/(2*PI);},'–'),
     row('Kz','K<sub>z</sub>','Tooth contact factor','min(1 ; z<sub>m</sub>/6)',function(v,r){return 'min(1 ; '+f(r.zm)+'/6)';},function(v,r){return Math.min(1,r.zm/6);},'–')]},

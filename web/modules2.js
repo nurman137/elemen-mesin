@@ -4,7 +4,7 @@ var H=window.MH, sv=H.sv,T=H.T,AL=H.AL,AD=H.AD,G=H.G,clamp=H.clamp,row=H.row,chk
 var MODULES=window.MODULES;
 window.MH2={};
 function rad(x){return x*PI/180;}
-var APPS=[{label:'Smooth load (fc 1,0)',value:1.0},{label:'Moderate load (fc 1,2)',value:1.2},{label:'Shock moderate (fc 1,4)',value:1.4},{label:'Shock heavy (fc 1,7)',value:1.7}];
+var APPS=[{label:'Smooth load (fc 1,0)',value:1.0},{label:'Moderate load (fc 1,2)',value:1.2},{label:'Moderate shock (fc 1,4)',value:1.4},{label:'Shock heavy (fc 1,7)',value:1.7}];
 
 // ---------- geometri sabuk/rantai (dipakai bersama) ----------
 function beltGeom(D1,D2,C){

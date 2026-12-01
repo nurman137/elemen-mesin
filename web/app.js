@@ -20,15 +20,49 @@ var mods=window.MODULES||[];
 var current=null, vals={}, activeStep=0, observer=null;
 
 // ---------- navigasi ----------
+var ALIAS={poros:['shaft'],baut:['bolt'],pasak:['key'],gigi:['gear','teeth'],bantalan:['bearing'],pegas:['spring'],sabuk:['belt'],rantai:['chain'],las:['weld'],balok:['beam'],cacing:['worm'],kerucut:['bevel','conical'],miring:['helical'],planetari:['planetary'],rem:['brake'],kopling:['coupling','clutch'],ulir:['thread','screw'],paku:['rivet'],keling:['rivet'],engkol:['crank'],gila:['flywheel'],getaran:['vibration'],bejana:['vessel'],tangki:['tank'],pelumasan:['lubrication'],tekan:['compression','press'],tarik:['extension','tension'],torsi:['torque','torsion'],cakram:['disc'],tekuk:['buckling'],kelelahan:['fatigue'],tegangan:['stress'],geser:['shear'],lentur:['bending'],puntir:['torsion','twist'],roda:['wheel','gear'],lurus:['spur'],cam:['cam'],pena:['pin'],sambungan:['joint'],kecepatan:['speed'],getar:['vibration'],umur:['life'],gesek:['friction'],panas:['heat'],daya:['power'],momen:['moment']};
+function norm(s){return String(s).toLowerCase().replace(/<[^>]+>/g,' ').replace(/[^a-z0-9α-ωδσθτλμηφ ]+/g,' ').replace(/\s+/g,' ').trim();}
+function haystack(x){
+  var t=[x.title,x.summary,x.cat,x.id.replace(/-/g,' ')];
+  x.inputs.forEach(function(i){t.push(i.label);});
+  x.steps.forEach(function(s){t.push(s.title);});
+  return norm(t.join(' '));
+}
 function buildNav(){
-  var nav=$('#nav'), html='<a href="#" data-id="">Beranda</a>';
+  var nav=$('#nav'), html='<div class="navsearch"><input id="navq" type="search" placeholder="Search topics…  ( / )" aria-label="Search topics" autocomplete="off"><div id="navcount" class="navcount"></div></div><div id="navlist"><a href="#" data-id="">Beranda</a>';
   CATS.forEach(function(c){
     var m=mods.filter(function(x){return x.cat===c;});
     if(!m.length) return;
-    html+='<h4>'+esc(c)+'</h4>';
-    m.forEach(function(x){html+='<a href="#'+x.id+'" data-id="'+x.id+'">'+esc(x.title)+'</a>';});
+    html+='<h4 data-cat="'+esc(c)+'">'+esc(c)+'</h4>';
+    m.forEach(function(x){html+='<a href="#'+x.id+'" data-id="'+x.id+'" data-cat="'+esc(c)+'" data-h="'+esc(haystack(x))+'">'+esc(x.title)+'</a>';});
   });
+  html+='</div><div id="navnone" class="navnone" hidden>No topics match. Try another word, e.g. <i>gear</i>, <i>spring</i>, <i>bolt</i>, <i>fatigue</i>.</div>';
   nav.innerHTML=html;
+  var q=$('#navq');
+  q.addEventListener('input',filterNav);
+  q.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){var first=document.querySelector('#navlist a[data-h]:not([hidden])'); if(first){location.hash=first.getAttribute('href').slice(1);q.blur();document.body.classList.remove('navopen');}}
+    else if(e.key==='Escape'){q.value='';filterNav();q.blur();}
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'')){e.preventDefault();document.body.classList.add('navopen');q.focus();q.select();}
+  });
+  filterNav();
+}
+function filterNav(){
+  var q=norm($('#navq').value), terms=q?q.split(' '):[], shown=0, cats={};
+  document.querySelectorAll('#navlist a[data-h]').forEach(function(a){
+    var h=a.getAttribute('data-h');
+    var ok=terms.every(function(t){
+      if(h.indexOf(t)>=0) return true;
+      var al=ALIAS[t]; return !!al&&al.some(function(e){return h.indexOf(e)>=0;});
+    });
+    a.hidden=!ok; if(ok){shown++;cats[a.getAttribute('data-cat')]=1;}
+  });
+  document.querySelectorAll('#navlist h4').forEach(function(h){h.hidden=!cats[h.getAttribute('data-cat')];});
+  var home=document.querySelector('#navlist a[data-id=""]'); if(home) home.hidden=!!terms.length;
+  $('#navnone').hidden=!(terms.length&&!shown);
+  $('#navcount').textContent=terms.length?(shown+' of '+mods.length+' topics'):(mods.length+' topics');
 }
 function markNav(id){
   document.querySelectorAll('#nav a').forEach(function(a){a.classList.toggle('on',a.dataset.id===id);});
@@ -42,7 +76,7 @@ function renderHome(){
   }).join('');
   $('#main').innerHTML=
    '<div class="home"><h1>Learn Machine Elements</h1>'+
-   '<p class="lead">Pelajari calculation machine elements <b>selangkah demi selangkah</b>. Setiap materi punya input yang bisa Anda ubah, tahapan hitung lengkap dengan substitusi angka, dan ilustrasi yang menyorot bagian machine yang moderate dibahas.</p>'+
+   '<p class="lead">Pelajari perhitungan machine elements <b>selangkah demi selangkah</b>. Setiap materi punya input yang bisa Anda ubah, tahapan hitung lengkap dengan substitusi angka, dan ilustrasi yang menyorot bagian machine yang sedang dibahas.</p>'+
    '<div class="card concept"><b>Cara belajar:</b><ol style="margin:.4em 0 0;padding-left:1.2em"><li>Pilih materi di menu kiri.</li><li>Baca ide dasarnya, lalu ubah input dan perhatikan hasilnya.</li><li>Gulir langkah demi langkah &mdash; ilustrasi di samping menyorot bagian yang sesuai.</li><li>Tutup dengan membaca <i>kesimpulan &amp; check</i> di akhir.</li></ol></div>'+
    '<h2>Materi</h2><div class="grid">'+tiles+'</div>'+
    '<p class="foot">Value material dan factor adalah angka typical untuk belajar. Untuk design nyata selalu rujuk standard dan catalog manufacturer.</p></div>';
