@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -369,6 +369,105 @@ put_table(ws, 4, 6, ["No. rantai","Standar","Pitch (mm)","Beban putus (kN)","Mas
 put_table(ws, 21, 6, ["Jenis beban (<=10 jam/hari)","Faktor servis"], [list(x) for x in APPS])
 dv = DataValidation(type="list", formula1="=$F$5:$F$17", allow_blank=False); ws.add_data_validation(dv); dv.add(a["chain"])
 dv2 = DataValidation(type="list", formula1="=$F$22:$F$25", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["app"])
+
+# ================= Pegas tarik & torsi =================
+MATS = [  # nama, A (MPa.mm^m), m, G (MPa), E (MPa)
+ ("A228 Kawat piano (music wire)",2211,0.145,81700,207000),
+ ("A227 Hard-drawn",1783,0.190,79300,198600),
+ ("A229 Oil-tempered",1855,0.187,77200,196500),
+ ("A232 Chrome-vanadium",1974,0.168,77200,203400),
+ ("A313 Stainless 302",1867,0.146,69000,193000),
+]
+def mat_table(ws):
+    put_table(ws, 4, 6, ["Material kawat","A (MPa.mm^m)","m","G (MPa)","E (MPa)"], [list(x) for x in MATS])
+    ws.column_dimensions["F"].width = 34
+    for c in "GHIJ": ws.column_dimensions[c].width = 13
+    ws["F11"] = "Sut = A / d^m (Shigley). Nilai pendekatan; cek sertifikat kawat."
+    ws["F11"].font = Font(size=9, italic=True)
+def mat_rows(prefix=""):
+    return [
+     ("in","mat","Material (dropdown)",MATS[0][0],"","Tabel material di kanan (F4)"),
+     ("out","idm","Baris material","=MATCH({mat},$F$5:$F$9,0)","-"),
+     ("out","Sut","Kekuatan tarik Sut = A/d^m","=INDEX($G$5:$G$9,{idm})/{d}^INDEX($H$5:$H$9,{idm})","MPa"),
+     ("out","G","Modulus geser G","=INDEX($I$5:$I$9,{idm})","MPa"),
+     ("out","E","Modulus elastis E","=INDEX($J$5:$J$9,{idm})","MPa"),
+    ]
+
+# ---- Pegas tarik ----
+rows = [("sec","Data")]
+rows += [("in","d","Diameter kawat",2,"mm"),
+ ("in","D","Diameter rata-rata lilitan",16,"mm"),
+ ("in","Nb","Jumlah lilitan badan",12,"-"),
+ ("in","Fi","Gaya tegangan awal (initial tension)",10,"N"),
+ ("in","F","Gaya kerja maksimum",60,"N"),
+ ("in","r1","Radius rata-rata kait (lengkung)",8,"mm","Titik A, bending kait"),
+ ("in","r2","Radius lekukan sisi kait",4,"mm","Titik B, torsi kait"),
+ ("in","Lh","Panjang dalam kait (tiap sisi)",16,"mm","Mis. kait penuh ~ D"),
+ ("sec","Material")]
+rows += mat_rows()
+rows += [
+ ("sec","Badan pegas"),
+ ("out","C","Indeks pegas C = D/d","={D}/{d}","-","Disarankan 4 - 12"),
+ ("out","Kw","Faktor Wahl","=(4*{C}-1)/(4*{C}-4)+0.615/{C}","-"),
+ ("out","Na","Lilitan aktif Na = Nb + G/E","={Nb}+{G}/{E}","-"),
+ ("out","k","Kekakuan k = d^4 G /(8 D^3 Na)","={d}^4*{G}/(8*{D}^3*{Na})","N/mm"),
+ ("out","Lb","Panjang badan (Nb+1) d","=({Nb}+1)*{d}","mm"),
+ ("out","L0","Panjang bebas dalam kait L0 = Lb + 2 Lh","={Lb}+2*{Lh}","mm"),
+ ("out","y","Defleksi y = (F - Fi)/k","=({F}-{Fi})/{k}","mm"),
+ ("out","L","Panjang pada beban maks","={L0}+{y}","mm"),
+ ("out","ti","Tegangan geser akibat Fi","={Kw}*8*{Fi}*{D}/(PI()*{d}^3)","MPa","Ideal ~ 70-250 MPa untuk lilitan rapat"),
+ ("out","tb","Tegangan geser badan (F maks)","={Kw}*8*{F}*{D}/(PI()*{d}^3)","MPa"),
+ ("sec","Kait"),
+ ("out","C1","C1 = 2 r1 / d","=2*{r1}/{d}","-"),
+ ("out","KA","Faktor lengkung (K)A","=(4*{C1}^2-{C1}-1)/(4*{C1}*({C1}-1))","-"),
+ ("out","sA","Tegangan lentur kait titik A","={F}*({KA}*16*{D}/(PI()*{d}^3)+4/(PI()*{d}^2))","MPa"),
+ ("out","C2","C2 = 2 r2 / d","=2*{r2}/{d}","-"),
+ ("out","KB","Faktor (K)B","=(4*{C2}-1)/(4*{C2}-4)","-"),
+ ("out","tB","Tegangan geser kait titik B","={KB}*8*{F}*{D}/(PI()*{d}^3)","MPa"),
+ ("sec","Faktor keamanan (statis, Shigley)"),
+ ("out","SF1","Badan: 0.45 Sut / tau","=0.45*{Sut}/{tb}","-"),
+ ("out","SF2","Kait A (lentur): 0.75 Sut / sigma","=0.75*{Sut}/{sA}","-"),
+ ("out","SF3","Kait B (torsi): 0.40 Sut / tau","=0.40*{Sut}/{tB}","-"),
+ ("out","ok","Status",'=IF(AND({F}>{Fi},MIN({SF1},{SF2},{SF3})>=1,{C}>=4,{C}<=12),"AMAN","PERIKSA (SF<1, C di luar 4-12, atau F<=Fi)")',""),
+]
+ws, a = sheet("PegasTarik", "PEGAS ULIR TARIK (extension spring)", rows,
+  ["Kait paling kritis sering di titik A/B; kait yang lebih besar radiusnya menurunkan tegangan.", "Belum termasuk kelelahan (Goodman/Gerber) dan frekuensi alami."])
+mat_table(ws)
+dv = DataValidation(type="list", formula1="=$F$5:$F$9", allow_blank=False); ws.add_data_validation(dv); dv.add(a["mat"])
+
+# ---- Pegas torsi ----
+rows = [("sec","Data")]
+rows += [("in","d","Diameter kawat",2,"mm"),
+ ("in","D","Diameter rata-rata lilitan",18,"mm"),
+ ("in","Nb","Jumlah lilitan badan",6,"-"),
+ ("in","l1","Panjang lengan 1",30,"mm"),
+ ("in","l2","Panjang lengan 2",30,"mm"),
+ ("in","F","Gaya pada ujung lengan",20,"N"),
+ ("in","r","Jarak gaya dari sumbu pegas",40,"mm"),
+ ("in","fy","Rasio Sy/Sut",0.78,"-","0.78 piano/hard-drawn; 0.87 oil-tempered (stress relieved)"),
+ ("sec","Material")]
+rows += mat_rows()
+rows += [
+ ("sec","Hasil"),
+ ("out","M","Momen M = F r","={F}*{r}","N.mm"),
+ ("out","C","Indeks pegas C = D/d","={D}/{d}","-","Disarankan 4 - 14"),
+ ("out","Ki","Faktor tegangan dalam Ki","=(4*{C}^2-{C}-1)/(4*{C}*({C}-1))","-"),
+ ("out","Na","Lilitan aktif Na = Nb + (l1+l2)/(3 pi D)","={Nb}+({l1}+{l2})/(3*PI()*{D})","-"),
+ ("out","kr","Kekakuan k' = d^4 E /(10.8 D Na)","={d}^4*{E}/(10.8*{D}*{Na})","N.mm/putaran","Faktor 10.8 sudah memasukkan gesekan"),
+ ("out","th","Defleksi sudut","={M}/{kr}","putaran"),
+ ("out","thd","Defleksi sudut","=360*{th}","deg"),
+ ("out","s","Tegangan lentur sigma = Ki 32 M /(pi d^3)","={Ki}*32*{M}/(PI()*{d}^3)","MPa"),
+ ("out","Sy","Kekuatan luluh Sy = fy Sut","={fy}*{Sut}","MPa"),
+ ("out","SF","Faktor keamanan","={Sy}/{s}","-"),
+ ("out","Dp","Diameter rata-rata setelah dibebani D' = D Nb/(Nb+theta)","={D}*{Nb}/({Nb}+{th})","mm","Beban yang menutup lilitan"),
+ ("out","dm","Diameter mandrel maksimum 0.9(D' - d)","=0.9*({Dp}-{d})","mm"),
+ ("out","Lb","Panjang badan d (Nb + 1 + theta)","={d}*({Nb}+1+{th})","mm"),
+ ("out","ok","Status",'=IF(AND({SF}>=1,{C}>=4,{C}<=14),"AMAN","PERIKSA (SF<1 atau C di luar 4-14)")',""),
+]
+ws, a = sheet("PegasTorsi", "PEGAS ULIR TORSI (torsion spring)", rows,
+  ["Beban harus menutup (memperkecil) lilitan; arah membuka menurunkan umur. Beri mandrel penuntun.", "Belum termasuk kelelahan dan tegangan sisa; tegangan pada lengan/tikungan perlu dicek terpisah."])
+mat_table(ws)
+dv = DataValidation(type="list", formula1="=$F$5:$F$9", allow_blank=False); ws.add_data_validation(dv); dv.add(a["mat"])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
