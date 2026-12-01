@@ -2,6 +2,7 @@
 (function(){
 var H=window.MH, sv=H.sv,T=H.T,AL=H.AL,AD=H.AD,G=H.G,clamp=H.clamp,row=H.row,chk=H.chk,f=H.f,PI=H.PI;
 var MODULES=window.MODULES;
+window.MH2={};
 function rad(x){return x*PI/180;}
 var APPS=[{label:'Beban halus (fc 1,0)',value:1.0},{label:'Beban sedang (fc 1,2)',value:1.2},{label:'Kejut sedang (fc 1,4)',value:1.4},{label:'Kejut berat (fc 1,7)',value:1.7}];
 
@@ -21,6 +22,7 @@ function pulleys(g){
   return '<circle class="fl" cx="'+g.cx1+'" cy="'+g.cy+'" r="'+(g.R1-3)+'"/><circle class="fl" cx="'+g.cx2+'" cy="'+g.cy+'" r="'+(g.R2-3)+'"/>'+
          '<circle class="ln" cx="'+g.cx1+'" cy="'+g.cy+'" r="4"/><circle class="ln" cx="'+g.cx2+'" cy="'+g.cy+'" r="4"/>';
 }
+window.MH2.beltGeom=beltGeom;window.MH2.beltPath=beltPath;window.MH2.pulleys=pulleys;
 function beltDrive(g,v,r,withForces,noDims){
   var mx=(g.p1t[0]+g.p2t[0])/2, my=(g.p1t[1]+g.p2t[1])/2, bx=(g.p1b[0]+g.p2b[0])/2, by=(g.p1b[1]+g.p2b[1])/2;
   var rr=g.R1-12;
