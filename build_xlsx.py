@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -838,6 +838,112 @@ sheet("Rem", "REM - kebutuhan torsi, rem blok, rem cakram, panas", [
  ("out","Pav","Daya panas rata-rata E / ts","={E}/{ts}","W"),
  ("out","okd","Status rem cakram",'=IF(AND({Td}>={Tr},{pds}<={pd},{dT}<=200),"AMAN","TIDAK AMAN - torsi kurang / tekanan tinggi / suhu")',""),
 ], ["Rem blok model sederhana (blok pendek, tanpa efek offset). Rem tromol shoe panjang & self-energizing belum dimodel.", "Cek juga fade (penurunan gesek pada panas) dan keausan lapisan."])
+
+# ================= Planetari & Sabuk timing =================
+CFG = ["Ring tetap: masuk sun, keluar carrier","Carrier tetap: masuk sun, keluar ring","Sun tetap: masuk ring, keluar carrier"]
+ws, a = sheet("Planetari", "RODA GIGI PLANETARI (sederhana: sun - planet - ring)", [
+ ("sec","Data"),
+ ("in","cfg","Konfigurasi (dropdown)",CFG[0],"","Tabel di kanan (F4)"),
+ ("in","P","Daya masuk",7.5,"kW"),
+ ("in","nin","Putaran masuk",1450,"rpm"),
+ ("in","zs","Gigi sun",24,"-"),
+ ("in","zp","Gigi planet",18,"-","Ring otomatis zr = zs + 2 zp"),
+ ("in","np","Jumlah planet",3,"-"),
+ ("in","m","Modul",3,"mm"),
+ ("in","b","Lebar gigi",40,"mm"),
+ ("in","sa","Tegangan lentur izin bahan",200,"MPa"),
+ ("in","Ka","Faktor beban lebih/aplikasi",1.25,"-"),
+ ("in","Kg","Faktor pembagian beban antar planet",1.15,"-","1.1 - 1.3"),
+ ("in","eta","Efisiensi total",0.97,"-","~0.97 - 0.99 per tahap"),
+ ("sec","Geometri"),
+ ("out","zr","Gigi ring zr = zs + 2 zp","={zs}+2*{zp}","-"),
+ ("out","ds","Diameter jarak bagi sun","={m}*{zs}","mm"),
+ ("out","dp","Diameter jarak bagi planet","={m}*{zp}","mm"),
+ ("out","dr","Diameter jarak bagi ring","={m}*{zr}","mm"),
+ ("out","ac","Jarak sumbu sun - planet","=({ds}+{dp})/2","mm"),
+ ("sec","Kinematika"),
+ ("out","idx","Indeks konfigurasi","=MATCH({cfg},$F$5:$F$7,0)","-"),
+ ("out","ns","Putaran sun","=CHOOSE({idx},{nin},{nin},0)","rpm"),
+ ("out","nc","Putaran carrier","=CHOOSE({idx},{nin}/(1+{zr}/{zs}),0,{nin}/(1+{zs}/{zr}))","rpm"),
+ ("out","nr","Putaran ring","=CHOOSE({idx},0,-{nin}*{zs}/{zr},{nin})","rpm"),
+ ("out","nout","Putaran keluar","=CHOOSE({idx},{nc},{nr},{nc})","rpm","Tanda minus = arah berlawanan"),
+ ("out","i","Rasio transmisi nin / nout","={nin}/{nout}","-"),
+ ("out","nrel","Putaran sun relatif terhadap carrier","={ns}-{nc}","rpm"),
+ ("sec","Torsi & gaya"),
+ ("out","Tin","Torsi masuk","=9549*{P}/{nin}","N.m"),
+ ("out","Tout","Torsi keluar |i| eta Tin","=ABS({i})*{eta}*{Tin}","N.m"),
+ ("out","Ts","Torsi pada sun (pada mesh)","=CHOOSE({idx},{Tin},{Tin},{Tin}*{zs}/{zr})","N.m"),
+ ("out","Ft","Gaya tangensial per mesh Kg*2000*Ts/(ds np)","={Kg}*2000*{Ts}/({ds}*{np})","N"),
+ ("out","Fpin","Beban pada pin planet 2 Ft","=2*{Ft}","N"),
+ ("out","v","Kecepatan keliling mesh","=PI()*{ds}*ABS({nrel})/60000","m/s"),
+ ("sec","Tegangan lentur (Lewis)"),
+ ("out","Kv","Faktor kecepatan 3.05/(3.05+v)","=3.05/(3.05+{v})","-"),
+ ("out","Ys","Faktor bentuk sun","=0.154-0.912/{zs}","-"),
+ ("out","Yp","Faktor bentuk planet","=0.154-0.912/{zp}","-"),
+ ("out","ss","Tegangan sun","={Ka}*{Ft}/({Kv}*{b}*{m}*{Ys})","MPa"),
+ ("out","sp","Tegangan planet","={Ka}*{Ft}/({Kv}*{b}*{m}*{Yp})","MPa"),
+ ("out","SF1","Faktor keamanan sun","={sa}/{ss}","-"),
+ ("out","SF2","Faktor keamanan planet (idler, izin x 0.7)","=0.7*{sa}/{sp}","-"),
+ ("sec","Pemeriksaan geometri"),
+ ("out","c1","Perakitan (zs + zr)/np bilangan bulat",'=IF(MOD({zs}+{zr},{np})=0,"OK","TIDAK BISA DIRAKIT")',""),
+ ("out","c2","Planet tidak bersinggungan",'=IF(SIN(PI()/{np})>({zp}+2)/({zs}+{zp}),"OK","PLANET BERTABRAKAN")',""),
+ ("out","c3","Gigi sun >= 17",'=IF({zs}>=17,"OK","z sun < 17")',""),
+ ("out","ok","Status",'=IF(AND({c1}="OK",{c2}="OK",MIN({SF1},{SF2})>=1),"AMAN","PERIKSA butir di atas")',""),
+], ["Stage tunggal, modul sama untuk sun/planet/ring (koaksial). Ring (gigi dalam) lebih kuat sehingga tidak dihitung.", "Pitting, kapasitas bantalan planet, dan getaran tidak dicek. Beberapa tahap: kalikan rasio dan efisiensi."])
+ws.column_dimensions["F"].width = 48
+put_table(ws, 4, 6, ["Konfigurasi"], [[x] for x in CFG], editable=False)
+dv = DataValidation(type="list", formula1="=$F$5:$F$7", allow_blank=False); ws.add_data_validation(dv); dv.add(a["cfg"])
+
+TPROF = [("HTD 3M",3,15),("HTD 5M",5,25),("HTD 8M",8,40),("HTD 14M",14,80),("XL (5.08)",5.08,10),("L (9.525)",9.525,22),("H (12.7)",12.7,30),("T5",5,12),("T10",10,28)]
+WIDTHS = [6,9,10,12,15,20,25,30,40,50,55,70,85,100]
+ws, a = sheet("SabukTiming", "SABUK TIMING (synchronous belt) - profil, lebar, panjang, jumlah gigi", [
+ ("sec","Data"),
+ ("in","P","Daya",3,"kW"),
+ ("in","n1","Putaran puli kecil",1450,"rpm"),
+ ("in","prof","Profil sabuk (dropdown)","HTD 8M","","Tabel di kanan (F4)"),
+ ("in","app","Jenis beban (dropdown)",APPS[1][0],"","Tabel di F16"),
+ ("in","z1","Gigi puli kecil",22,"-"),
+ ("in","z2","Gigi puli besar",44,"-"),
+ ("in","C","Jarak sumbu perkiraan",300,"mm"),
+ ("sec","Data profil"),
+ ("out","idx","Baris profil","=MATCH({prof},$F$5:$F$13,0)","-"),
+ ("out","p","Pitch","=INDEX($G$5:$G$13,{idx})","mm"),
+ ("out","Fp","Tarikan izin per lebar","=INDEX($H$5:$H$13,{idx})","N/mm","Nilai perkiraan; ganti dari katalog"),
+ ("out","fc","Faktor servis","=VLOOKUP({app},$F$17:$G$20,2,FALSE)","-"),
+ ("sec","Geometri"),
+ ("out","i","Rasio","={z2}/{z1}","-"),
+ ("out","n2","Putaran puli besar","={n1}/{i}","rpm"),
+ ("out","d1","Diameter pitch puli kecil","={p}*{z1}/PI()","mm"),
+ ("out","d2","Diameter pitch puli besar","={p}*{z2}/PI()","mm"),
+ ("out","v","Kecepatan sabuk","=PI()*{d1}*{n1}/60000","m/s"),
+ ("out","th","Sudut kontak puli kecil","=PI()-2*ASIN(({d2}-{d1})/(2*{C}))","rad"),
+ ("out","thd","Sudut kontak puli kecil","=DEGREES({th})","deg"),
+ ("out","zm","Gigi dalam kontak (puli kecil)","={z1}*{th}/(2*PI())","-","Minimum 6"),
+ ("out","Kz","Faktor gigi kontak min(1; zm/6)","=MIN(1,{zm}/6)","-"),
+ ("out","Lp","Panjang pitch hitung","=2*{C}+PI()/2*({d1}+{d2})+({d2}-{d1})^2/(4*{C})","mm"),
+ ("out","nb","Jumlah gigi sabuk (dibulatkan ke atas)","=ROUNDUP({Lp}/{p},0)","gigi"),
+ ("out","Ls","Panjang pitch sabuk","={nb}*{p}","mm"),
+ ("out","Ca","Jarak sumbu sebenarnya","=((2*{Ls}-PI()*({d1}+{d2}))+SQRT((2*{Ls}-PI()*({d1}+{d2}))^2-8*({d2}-{d1})^2))/8","mm"),
+ ("sec","Beban & lebar"),
+ ("out","Fe","Gaya efektif Fe = 1000 P / v","=1000*{P}/{v}","N"),
+ ("out","Fd","Gaya rencana Fd = fc Fe","={fc}*{Fe}","N"),
+ ("out","br","Lebar sabuk diperlukan Fd/(Fp Kz)","={Fd}/({Fp}*{Kz})","mm"),
+ ("out","bs","Lebar standar terdekat","=INDEX($J$5:$J$18,COUNTIF($J$5:$J$18,\"<\"&{br})+1)","mm"),
+ ("out","SF","Kapasitas / Fd","={Fp}*{bs}*{Kz}/{Fd}","-"),
+ ("out","Fsh","Beban poros perkiraan 1.2 Fe","=1.2*{Fe}","N","Perkiraan; sabuk timing berpratekan rendah"),
+ ("sec","Pemeriksaan"),
+ ("out","c1","Gigi dalam kontak",'=IF({zm}>=6,"OK","< 6 gigi - perbesar sudut kontak")',""),
+ ("out","c2","Kecepatan",'=IF({v}<=40,"OK","TERLALU CEPAT")',""),
+ ("out","c3","Lebar tersedia",'=IF({br}<=MAX($J$5:$J$18),"OK","LEBAR MELEBIHI TABEL")',""),
+ ("out","ok","Status",'=IF(AND({c1}="OK",{c2}="OK",{c3}="OK",{SF}>=1),"AMAN","PERIKSA butir di atas")',""),
+], ["Tabel profil & lebar bersifat perkiraan - WAJIB cek katalog pabrik (Gates, Optibelt, Contitech). Flens puli pada salah satu sisi.", "Bila yang dimaksud rantai timing mesin (roller/silent chain), pakai sheet Rantai."])
+ws.column_dimensions["F"].width = 46
+for c in "GHIJ": ws.column_dimensions[c].width = 14
+put_table(ws, 4, 6, ["Profil","Pitch (mm)","Tarikan izin (N/mm lebar)"], [list(x) for x in TPROF])
+put_table(ws, 16, 6, ["Jenis beban (<=10 jam/hari)","Faktor servis"], [list(x) for x in APPS])
+put_table(ws, 4, 10, ["Lebar standar (mm)"], [[w] for w in WIDTHS])
+dv = DataValidation(type="list", formula1="=$F$5:$F$13", allow_blank=False); ws.add_data_validation(dv); dv.add(a["prof"])
+dv2 = DataValidation(type="list", formula1="=$F$17:$F$20", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["app"])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
