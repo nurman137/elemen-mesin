@@ -1,5 +1,5 @@
 # Elemen Mesin
 Kalkulator elemen mesin berbasis Excel (gaya MITCalc), rumus hidup.
 Buka `ElemenMesin.xlsx`; sel kuning = input, hijau = hasil.
-Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi. Bangun ulang: `python3 build_xlsx.py` (butuh openpyxl).
+Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok. Bangun ulang: `python3 build_xlsx.py` (butuh openpyxl).
 Alat bantu awal berbasis rumus buku teks, bukan pengganti standar ISO/VDI.

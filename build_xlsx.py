@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -468,6 +468,85 @@ ws, a = sheet("PegasTorsi", "PEGAS ULIR TORSI (torsion spring)", rows,
   ["Beban harus menutup (memperkecil) lilitan; arah membuka menurunkan umur. Beri mandrel penuntun.", "Belum termasuk kelelahan dan tegangan sisa; tegangan pada lengan/tikungan perlu dicek terpisah."])
 mat_table(ws)
 dv = DataValidation(type="list", formula1="=$F$5:$F$9", allow_blank=False); ws.add_data_validation(dv); dv.add(a["mat"])
+
+# ================= Las & Balok =================
+ELEK = [("E6010 / E6013 (E60xx)",427,345),("E7018 (E70xx)",482,393),("E8018 (E80xx)",551,462),("E9018 (E90xx)",620,531)]
+ws, a = sheet("Las", "LAS SUDUT (fillet) - dua las paralel, beban eksentris (bending)", [
+ ("sec","Data"),
+ ("in","F","Beban geser F",12000,"N"),
+ ("in","e","Eksentrisitas beban (tegak lurus bidang las)",100,"mm","e = 0 -> geser murni"),
+ ("in","d","Panjang tiap las",120,"mm","Dua las sejajar, panjang d"),
+ ("in","h","Kaki las (leg)",6,"mm"),
+ ("in","tp","Tebal pelat tertipis",12,"mm","Untuk cek kaki minimum"),
+ ("in","el","Elektroda (dropdown)",ELEK[1][0],"","Tabel di kanan (F4)"),
+ ("in","SF","Faktor keamanan",1.0,"-","Tegangan izin sudah 0.30 Sut (AISC/Shigley)"),
+ ("sec","Hasil"),
+ ("out","ie","Baris elektroda","=MATCH({el},$F$5:$F$8,0)","-"),
+ ("out","Sut","Kekuatan tarik elektroda","=INDEX($G$5:$G$8,{ie})","MPa"),
+ ("out","ta","Tegangan geser izin 0.30 Sut / SF","=0.3*{Sut}/{SF}","MPa"),
+ ("out","t","Tebal throat t = 0.707 h","=0.707*{h}","mm"),
+ ("out","A","Luas throat A = 2 t d","=2*{t}*{d}","mm2"),
+ ("out","Iu","Momen inersia las (per t) Iu = d^3/6","={d}^3/6","mm3"),
+ ("out","I","Momen inersia throat I = t Iu","={t}*{Iu}","mm4"),
+ ("out","M","Momen M = F e","={F}*{e}","N.mm"),
+ ("out","t1","Tegangan geser primer F/A","={F}/{A}","MPa"),
+ ("out","t2","Tegangan akibat momen M (d/2)/I","={M}*({d}/2)/{I}","MPa"),
+ ("out","tr","Tegangan resultan sqrt(t1^2+t2^2)","=SQRT({t1}^2+{t2}^2)","MPa"),
+ ("out","n","Rasio cadangan = tegangan izin / resultan","={ta}/{tr}","-"),
+ ("out","hreq","Kaki las minimum yang diperlukan","={h}*{tr}/{ta}","mm"),
+ ("out","hmin","Kaki minimum AWS menurut tebal pelat","=IF({tp}<=6,3,IF({tp}<=12,5,IF({tp}<=19,6,8)))","mm"),
+ ("out","ok","Status",'=IF(AND({tr}<={ta},{h}>={hmin}),"AMAN","TIDAK AMAN - perbesar kaki/panjang las atau kurangi e")',""),
+], ["Model: dua las vertikal sejajar pada bracket, beban tegak lurus bidang (Shigley Tabel 9-2, bending).", "Belum termasuk kelelahan las dan tegangan di logam induk (HAZ). Tabel elektroda = nilai umum."])
+ws.column_dimensions["F"].width = 28
+for c in "GHI": ws.column_dimensions[c].width = 14
+put_table(ws, 4, 6, ["Elektroda","Sut (MPa)","Sy (MPa)"], [list(x) for x in ELEK])
+dv = DataValidation(type="list", formula1="=$F$5:$F$8", allow_blank=False); ws.add_data_validation(dv); dv.add(a["el"])
+
+LOADS = ["Tumpuan sederhana - beban titik di tengah (P, N)","Tumpuan sederhana - beban terbagi rata (w, N/mm)",
+         "Kantilever - beban titik di ujung (P, N)","Kantilever - beban terbagi rata (w, N/mm)"]
+SECS = ["Persegi panjang (b, h)","Lingkaran (d)","Pipa (Do, Di)","Profil/input langsung (I, c, A)"]
+ws, a = sheet("Balok", "BALOK - lentur, geser, defleksi", [
+ ("sec","Data"),
+ ("in","ld","Kasus beban (dropdown)",LOADS[0],"","Tabel di kanan (F4)"),
+ ("in","L","Panjang bentang",1000,"mm"),
+ ("in","W","Beban (P dalam N atau w dalam N/mm)",5000,"N atau N/mm","Sesuai kasus beban"),
+ ("in","sc","Penampang (dropdown)",SECS[0],"","Tabel di kanan (F10)"),
+ ("in","b","b (persegi)",40,"mm","Isi hanya yang dipakai"),
+ ("in","h","h (persegi)",60,"mm"),
+ ("in","dd","d (lingkaran)",0,"mm"),
+ ("in","Do","Do (pipa)",0,"mm"),
+ ("in","Di","Di (pipa)",0,"mm"),
+ ("in","Iin","I (input langsung)",0,"mm4","Mis. dari tabel profil IWF"),
+ ("in","cin","c jarak serat terluar (input langsung)",0,"mm"),
+ ("in","Ain","A luas penampang (input langsung)",0,"mm2"),
+ ("in","E","Modulus elastis",207000,"MPa","Baja 207000; aluminium 69000"),
+ ("in","Sy","Tegangan luluh",250,"MPa"),
+ ("in","SF","Faktor keamanan",2,"-"),
+ ("in","lim","Batas defleksi L/...",360,"-","L/360 umum; L/250 lebih longgar"),
+ ("sec","Penampang"),
+ ("out","il","Indeks kasus beban","=MATCH({ld},$F$5:$F$8,0)","-"),
+ ("out","is","Indeks penampang","=MATCH({sc},$F$11:$F$14,0)","-"),
+ ("out","I","Momen inersia I","=CHOOSE({is},{b}*{h}^3/12,PI()*{dd}^4/64,PI()*({Do}^4-{Di}^4)/64,{Iin})","mm4"),
+ ("out","c","Jarak serat terluar c","=CHOOSE({is},{h}/2,{dd}/2,{Do}/2,{cin})","mm"),
+ ("out","A","Luas penampang","=CHOOSE({is},{b}*{h},PI()*{dd}^2/4,PI()*({Do}^2-{Di}^2)/4,{Ain})","mm2"),
+ ("out","Z","Modulus penampang Z = I/c","={I}/{c}","mm3"),
+ ("sec","Gaya dalam"),
+ ("out","Mx","Momen lentur maksimum","=CHOOSE({il},{W}*{L}/4,{W}*{L}^2/8,{W}*{L},{W}*{L}^2/2)","N.mm"),
+ ("out","Mn","Momen lentur maksimum","={Mx}/1000","N.m"),
+ ("out","V","Gaya geser maksimum","=CHOOSE({il},{W}/2,{W}*{L}/2,{W},{W}*{L})","N"),
+ ("sec","Tegangan & defleksi"),
+ ("out","sg","Tegangan lentur = M / Z","={Mx}/{Z}","MPa"),
+ ("out","tg","Tegangan geser maks (perkiraan)","=CHOOSE({is},1.5,4/3,2,1)*{V}/{A}","MPa","Faktor: 1.5 persegi, 4/3 lingkaran, 2 pipa, 1 input langsung"),
+ ("out","SFa","Faktor keamanan lentur = Sy / sigma","={Sy}/{sg}","-"),
+ ("out","dl","Defleksi maksimum","=CHOOSE({il},{W}*{L}^3/(48*{E}*{I}),5*{W}*{L}^4/(384*{E}*{I}),{W}*{L}^3/(3*{E}*{I}),{W}*{L}^4/(8*{E}*{I}))","mm"),
+ ("out","dlim","Defleksi izin L/lim","={L}/{lim}","mm"),
+ ("out","ok","Status",'=IF(AND({SFa}>={SF},{dl}<={dlim}),"AMAN","TIDAK AMAN - perbesar penampang atau pendek bentang")',""),
+], ["Balok prismatik, bahan elastis linear, berat sendiri diabaikan. Tekuk lateral dan geser lokal tidak dicek.", "Kombinasikan sheet Poros jika balok berupa poros berputar."])
+ws.column_dimensions["F"].width = 52
+put_table(ws, 4, 6, ["Kasus beban"], [[x] for x in LOADS], editable=False)
+put_table(ws, 10, 6, ["Penampang"], [[x] for x in SECS], editable=False)
+dv = DataValidation(type="list", formula1="=$F$5:$F$8", allow_blank=False); ws.add_data_validation(dv); dv.add(a["ld"])
+dv2 = DataValidation(type="list", formula1="=$F$11:$F$14", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["sc"])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
