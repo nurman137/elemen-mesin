@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi, BantalanLanjut, Pelumasan, Getaran, BejanaTekan.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi, BantalanLanjut, Pelumasan, Getaran, BejanaTekan, PorosTransmisi, GearTrain.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -1609,6 +1609,90 @@ put_table(ws, 4, 6, ["Bahan","S (MPa)"], [list(x) for x in MATV])
 put_table(ws, 12, 6, ["Tipe head"], [[x] for x in HEADS], editable=False)
 dv = DataValidation(type="list", formula1="=$F$5:$F$8", allow_blank=False); ws.add_data_validation(dv); dv.add(a["mt"])
 dv2 = DataValidation(type="list", formula1="=$F$13:$F$15", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["hd"])
+
+# ================= Poros transmisi (fatigue) & roda gigi multi-tahap =================
+SURF = [("Dimesin / ditarik dingin",4.51,-0.265),("Digerinda",1.58,-0.085),("Canai panas",57.7,-0.718),("Tempa",272,-0.995)]
+RELI = [("50 %",1.0),("90 %",0.897),("95 %",0.868),("99 %",0.814),("99.9 %",0.753)]
+ws, a = sheet("PorosTransmisi", "POROS TRANSMISI - fatigue DE-Goodman (poros berputar, lentur bolak-balik + puntir tetap)", [
+ ("sec","Beban transmisi"),
+ ("in","P","Daya",7.5,"kW"),
+ ("in","n","Putaran",500,"rpm"),
+ ("in","dg","Diameter jarak bagi roda gigi",200,"mm"),
+ ("in","an","Sudut tekan",20,"deg"),
+ ("in","L","Jarak antar bantalan",400,"mm"),
+ ("in","xa","Posisi roda gigi dari bantalan kiri",150,"mm"),
+ ("sec","Bahan & permukaan"),
+ ("in","Sut","Kekuatan tarik",600,"MPa"),
+ ("in","Sy","Kekuatan luluh",420,"MPa"),
+ ("in","sf","Permukaan (dropdown)",SURF[0][0],"","Tabel di F4"),
+ ("in","rl","Keandalan (dropdown)","99 %","","Tabel di F13"),
+ ("in","kc","Faktor beban kc",1,"-","1 untuk lentur/kombinasi"),
+ ("in","kd","Faktor suhu kd",1,"-"),
+ ("in","Kf","Faktor konsentrasi lentur Kf (alur pasak)",2,"-","~2.0 - 2.2 untuk keyseat"),
+ ("in","Kfs","Faktor konsentrasi puntir Kfs",1.6,"-","~1.6 - 3"),
+ ("in","nt","Faktor keamanan target",2,"-"),
+ ("in","dt","Diameter percobaan",35,"mm","Iterasi: ubah hingga d perlu <= dt"),
+ ("sec","Gaya & momen"),
+ ("out","T","Torsi T = 9549 P / n","=9549*{P}/{n}","N.m"),
+ ("out","Ft","Gaya tangensial 2000 T / dg","=2000*{T}/{dg}","N"),
+ ("out","Fr","Gaya radial Ft tan an","={Ft}*TAN(RADIANS({an}))","N"),
+ ("out","R","Gaya resultan","=SQRT({Ft}^2+{Fr}^2)","N"),
+ ("out","M","Momen lentur di roda gigi R a (L-a)/L","={R}*{xa}*({L}-{xa})/{L}/1000","N.m"),
+ ("sec","Batas lelah (Marin)"),
+ ("out","is","Baris permukaan","=MATCH({sf},$F$5:$F$8,0)","-"),
+ ("out","ka","ka = a Sut^b","=INDEX($G$5:$G$8,{is})*{Sut}^INDEX($H$5:$H$8,{is})","-"),
+ ("out","kb","kb (ukuran)","=IF({dt}<=51,1.24*{dt}^(-0.107),1.51*{dt}^(-0.157))","-"),
+ ("out","ir","Baris keandalan","=MATCH({rl},$F$14:$F$18,0)","-"),
+ ("out","ke","ke (keandalan)","=INDEX($G$14:$G$18,{ir})","-"),
+ ("out","Sep","Se' = 0.5 Sut (maks 700)","=IF({Sut}<=1400,0.5*{Sut},700)","MPa"),
+ ("out","Se","Se = ka kb kc kd ke Se'","={ka}*{kb}*{kc}*{kd}*{ke}*{Sep}","MPa"),
+ ("sec","Hasil"),
+ ("out","ib","1/n_f pada dt (DE-Goodman)","=16/(PI()*{dt}^3)*(2*{Kf}*{M}*1000/{Se}+SQRT(3)*{Kfs}*{T}*1000/{Sut})","-"),
+ ("out","nf","Faktor keamanan fatigue","=1/{ib}","-"),
+ ("out","dr","Diameter perlu untuk n target","=((16*{nt}/PI())*(2*{Kf}*{M}*1000/{Se}+SQRT(3)*{Kfs}*{T}*1000/{Sut}))^(1/3)","mm","Se dihitung dari dt; ulangi bila dt jauh dari d perlu"),
+ ("out","sv","Tegangan von Mises statis maks","=16/(PI()*{dt}^3)*SQRT(4*({Kf}*{M}*1000)^2+3*({Kfs}*{T}*1000)^2)","MPa"),
+ ("out","ny","Faktor keamanan luluh","={Sy}/{sv}","-"),
+ ("out","ok","Status",'=IF(AND({nf}>={nt},{ny}>={nt},{dt}>={dr}),"AMAN","PERIKSA (perbesar dt atau turunkan beban)")',""),
+], ["Poros berputar dengan satu roda gigi di antara dua bantalan (tumpuan sederhana); torsi diasumsikan konstan. Defleksi dan kecepatan kritis dicek di sheet lain.", "Metode Shigley (DE-Goodman). Poros dengan banyak roda gigi: hitung momen terbesar sendiri lalu isi dengan mengubah posisi/diameter."])
+ws.column_dimensions["F"].width = 30
+for c in "GH": ws.column_dimensions[c].width = 12
+put_table(ws, 4, 6, ["Permukaan","a (MPa)","b"], [list(x) for x in SURF])
+put_table(ws, 13, 6, ["Keandalan","ke"], [list(x) for x in RELI])
+dv = DataValidation(type="list", formula1="=$F$5:$F$8", allow_blank=False); ws.add_data_validation(dv); dv.add(a["sf"])
+dv2 = DataValidation(type="list", formula1="=$F$14:$F$18", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["rl"])
+
+rows = [("sec","Data masuk"),
+ ("in","P","Daya masuk",7.5,"kW"),
+ ("in","nin","Putaran masuk",1450,"rpm"),
+ ("in","N","Jumlah tahap (1 - 4)",3,"-"),
+ ("in","it","Rasio total target",30,"-"),
+ ("in","eta","Efisiensi per tahap",0.97,"-","0.96-0.98 gigi lurus/miring"),
+ ("in","zref","Gigi pinion acuan",20,"-"),
+ ("out","Tin","Torsi masuk","=9549*{P}/{nin}","N.m"),
+ ("out","is","Rasio per tahap (sama) = i^(1/N)","={it}^(1/{N})","-","Saran awal pembagian merata"),
+ ("out","zs","Saran gigi besar z2 = round(z1 is)","=ROUND({zref}*{is},0)","-"),
+]
+stages = [(20,62,2.5),(20,62,3.5),(20,62,5.0),(20,62,6.0)]
+for k,(z1,z2,m) in enumerate(stages,1):
+    rows += [("sec",f"Tahap {k}"),
+      ("in",f"z1_{k}","Gigi pinion",z1,"-"),
+      ("in",f"z2_{k}","Gigi roda besar",z2,"-"),
+      ("in",f"m_{k}","Modul",m,"mm"),
+      ("out",f"i_{k}","Rasio",f"=IF({k}<={{N}},{{z2_{k}}}/{{z1_{k}}},1)","-"),
+      ("out",f"n_{k}","Putaran keluar", f"={{nin}}" + "".join(f"/{{i_{j}}}" for j in range(1,k+1)),"rpm"),
+      ("out",f"T_{k}","Torsi keluar", f"={{Tin}}" + "".join(f"*{{i_{j}}}" for j in range(1,k+1)) + f"*{{eta}}^MIN({k},{{N}})","N.m"),
+      ("out",f"a_{k}","Jarak sumbu",f"=IF({k}<={{N}},{{m_{k}}}*({{z1_{k}}}+{{z2_{k}}})/2,0)","mm"),
+      ("out",f"c_{k}","Pemeriksaan",f'=IF({k}>{{N}},"tidak aktif",IF(AND({{z1_{k}}}>=17,{{i_{k}}}<=8),"OK","z1 < 17 atau rasio > 8"))',"")]
+rows += [("sec","Total"),
+ ("out","itot","Rasio total aktual","="+"*".join(f"{{i_{k}}}" for k in range(1,5)),"-"),
+ ("out","err","Selisih dari target","=({itot}-{it})/{it}*100","%"),
+ ("out","nout","Putaran keluar","={nin}/{itot}","rpm"),
+ ("out","etat","Efisiensi total","={eta}^{N}","-"),
+ ("out","Pout","Daya keluar","={P}*{etat}","kW"),
+ ("out","Tout","Torsi keluar","=9549*{Pout}/{nout}","N.m"),
+ ("out","ok","Status",'=IF(AND(ABS({err})<=5,IF({N}>=1,{c_1}="OK",TRUE),IF({N}>=2,{c_2}="OK",TRUE),IF({N}>=3,{c_3}="OK",TRUE),IF({N}>=4,{c_4}="OK",TRUE)),"OK","PERIKSA rasio / gigi tiap tahap")',"")]
+sheet("GearTrain", "SISTEM RODA GIGI MULTI-TAHAP (reducer) - rasio, putaran, torsi, efisiensi", rows,
+  ["Isi jumlah tahap N; tahap di atas N diabaikan. Pembagian rasio antar tahap bebas diatur; pembagian merata (i^(1/N)) cocok sebagai titik awal.", "Kekuatan tiap tahap dihitung di sheet RodaGigi/GigiMiring dengan torsi yang tertera di sini."])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
