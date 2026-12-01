@@ -71,7 +71,7 @@ lines = [
  ("KALKULATOR ELEMEN MESIN (gaya MITCalc, berbasis Excel)", True),
  ("", False),
  ("Cara pakai: pilih sheet, ubah sel KUNING (input). Sel HIJAU dihitung otomatis dengan rumus Excel.", False),
- ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi.", False),
+ ("Sheet: Poros, Baut, RodaGigi, Bantalan, Pasak, Pegas, Sabuk, SabukV, Rantai, PegasTarik, PegasTorsi, Las, Balok, GigiMiring, GigiKerucut, GigiCacing, BantalanLuncur, Kopling, PegasCakram, Rem, Planetari, SabukTiming, PorosLuwes, Cam, BatangTorsi, UlirDaya, PorosEngkol, RodaGila, PakuKeling, SambunganTekan, Spline, Pena, LasTumpul, LasTorsi, BantalanLanjut, Pelumasan.", False),
  ("Semua satuan SI: N, mm, MPa, Nm, kW, rpm.", False),
  ("", False),
  ("CATATAN PENTING: ini alat bantu perhitungan awal (preliminary) berbasis rumus buku teks.", True),
@@ -1417,6 +1417,113 @@ put_table(ws, 4, 6, ["Pola las"], [[x] for x in LP], editable=False)
 put_table(ws, 11, 6, ["Elektroda","Sut (MPa)","Sy (MPa)"], [list(x) for x in ELEK])
 dv = DataValidation(type="list", formula1="=$F$5:$F$6", allow_blank=False); ws.add_data_validation(dv); dv.add(a["pt"])
 dv2 = DataValidation(type="list", formula1="=$F$12:$F$15", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["el"])
+
+# ================= Bantalan lanjutan & pelumasan =================
+VGT = [("VG 22",22,4.1),("VG 32",32,5.4),("VG 46",46,6.8),("VG 68",68,8.7),("VG 100",100,11.4),("VG 150",150,15.0),("VG 220",220,19.0)]
+REL = [("90 %",1.0),("95 %",0.64),("96 %",0.55),("97 %",0.47),("98 %",0.37),("99 %",0.25)]
+def nu_at(v40, v100, T):  # viskositas pada suhu T (Walther)
+    y40 = f"LOG10(LOG10({v40}+0.7))"; y100 = f"LOG10(LOG10({v100}+0.7))"
+    B = f"(({y40}-{y100})/(LOG10(373.15)-LOG10(313.15)))"
+    return f"(10^(10^({y40}+{B}*(LOG10(313.15)-LOG10({T}+273.15))))-0.7)"
+
+ws, a = sheet("BantalanLanjut", "BANTALAN GELINDING LANJUTAN - umur modifikasi ISO 281 (bola radial), viskositas, statis", [
+ ("sec","Bantalan (katalog)"),
+ ("in","d","Diameter dalam",50,"mm"),
+ ("in","D","Diameter luar",110,"mm"),
+ ("in","C","Beban dinamis C",61800,"N","Contoh 6310"),
+ ("in","C0","Beban statis C0",38000,"N"),
+ ("in","Pu","Beban batas lelah Pu",1600,"N"),
+ ("sec","Beban & kondisi"),
+ ("in","Fr","Beban radial",4000,"N"),
+ ("in","Fa","Beban aksial",800,"N"),
+ ("in","X","Faktor X",1,"-","Dari katalog (Fa/Fr <= e: X=1, Y=0)"),
+ ("in","Y","Faktor Y",0,"-"),
+ ("in","n","Putaran",1500,"rpm"),
+ ("in","vg","Oli (dropdown ISO VG)",VGT[3][0],"","Tabel di kanan (F4)"),
+ ("in","T","Suhu kerja bantalan",70,"C"),
+ ("in","ec","Faktor kontaminasi",0.6,"-","1.0 sangat bersih; 0.5-0.6 normal; 0.2-0.3 kotor"),
+ ("in","rl","Keandalan (dropdown)","90 %","","Tabel di F14"),
+ ("in","Lreq","Umur diminta",20000,"jam"),
+ ("in","dnl","Batas n x dm (grease/oli)",500000,"mm/min","Dari katalog bantalan"),
+ ("sec","Viskositas"),
+ ("out","dm","Diameter rata-rata (d + D)/2","=({d}+{D})/2","mm"),
+ ("out","iv","Baris oli","=MATCH({vg},$F$5:$F$11,0)","-"),
+ ("out","nu","Viskositas oli pada T (Walther)","="+nu_at("INDEX($G$5:$G$11,{iv})","INDEX($H$5:$H$11,{iv})","{T}"),"mm2/s"),
+ ("out","nu1","Viskositas minimum nu1","=IF({n}<1000,45000*{n}^(-0.83)*{dm}^(-0.5),4500*{n}^(-0.5)*{dm}^(-0.5))","mm2/s"),
+ ("out","ka","Rasio viskositas kappa = nu / nu1","={nu}/{nu1}","-","Disarankan >= 1; ideal 1.5 - 4"),
+ ("sec","Umur"),
+ ("out","P","Beban ekuivalen X Fr + Y Fa","={X}*{Fr}+{Y}*{Fa}","N"),
+ ("out","L10","Umur dasar L10","=({C}/{P})^3","juta putaran"),
+ ("out","L10h","Umur dasar L10h","={L10}*1000000/(60*{n})","jam"),
+ ("out","a1","Faktor keandalan a1","=VLOOKUP({rl},$F$14:$G$19,2,FALSE)","-"),
+ ("out","kk","kappa dipakai (dibatasi 0.5 - 4)","=MIN(4,MAX(0.5,{ka}))","-"),
+ ("out","bs","Basis (2.5671 - 2.2649/kappa^0.054381)^0.83","=MAX(0,(2.5671-2.2649/{kk}^0.054381))^0.83","-"),
+ ("out","aI","Faktor aISO","=IF(1-{bs}*({ec}*{Pu}/{P})^(1/3)>0,MIN(50,0.1*(1-{bs}*({ec}*{Pu}/{P})^(1/3))^(-9.3)),50)","-","Perkiraan; verifikasi dengan kalkulator pabrik"),
+ ("out","Lnm","Umur modifikasi a1 aISO L10","={a1}*{aI}*{L10}","juta putaran"),
+ ("out","Lnmh","Umur modifikasi","={Lnm}*1000000/(60*{n})","jam"),
+ ("sec","Statis & kecepatan"),
+ ("out","P0","Beban statis ekuivalen max(Fr; 0.6 Fr + 0.5 Fa)","=MAX({Fr},0.6*{Fr}+0.5*{Fa})","N"),
+ ("out","s0","Faktor keamanan statis C0 / P0","={C0}/{P0}","-","Disarankan >= 1.5 - 2"),
+ ("out","dn","n x dm","={n}*{dm}","mm/min"),
+ ("out","ok","Status",'=IF(AND({Lnmh}>={Lreq},{ka}>=1,{s0}>=1.5,{dn}<={dnl}),"AMAN","PERIKSA (umur, kappa < 1, statis, atau kecepatan)")',""),
+], ["aISO memakai persamaan ISO 281 untuk bantalan bola radial (perkiraan). Bantalan rol memakai koefisien lain; kappa < 0.5 tidak valid.", "Beban ekuivalen X/Y dan e diambil dari katalog bantalan; bantalan tirus & aksial perlu rumus tambahan."])
+ws.column_dimensions["F"].width = 28
+for c in "GHI": ws.column_dimensions[c].width = 13
+put_table(ws, 4, 6, ["ISO VG","nu 40 C (mm2/s)","nu 100 C (mm2/s)"], [list(x) for x in VGT])
+put_table(ws, 13, 6, ["Keandalan","a1"], [list(x) for x in REL])
+dv = DataValidation(type="list", formula1="=$F$5:$F$11", allow_blank=False); ws.add_data_validation(dv); dv.add(a["vg"])
+dv2 = DataValidation(type="list", formula1="=$F$14:$F$19", allow_blank=False); ws.add_data_validation(dv2); dv2.add(a["rl"])
+
+KT = [("Bola alur dalam / sudut",10),("Rol silinder",5),("Rol tirus / aksial",1)]
+ws, a = sheet("Pelumasan", "PELUMASAN BANTALAN - interval gemuk, pilih ISO VG, aliran oli", [
+ ("sec","Data bantalan"),
+ ("in","d","Diameter dalam",50,"mm"),
+ ("in","D","Diameter luar",110,"mm"),
+ ("in","B","Lebar bantalan",27,"mm"),
+ ("in","Fr","Beban radial",4000,"N"),
+ ("in","n","Putaran",1500,"rpm"),
+ ("in","T","Suhu kerja",70,"C"),
+ ("in","ty","Tipe bantalan (dropdown)",KT[0][0],"","Tabel di F14"),
+ ("sec","Gemuk (grease)"),
+ ("out","it","Baris tipe","=MATCH({ty},$F$14:$F$16,0)","-"),
+ ("out","Kt","Faktor tipe K","=INDEX($G$14:$G$16,{it})","-","Perkiraan - cek dengan pabrik gemuk"),
+ ("out","tf0","Interval pelumasan ulang pada <= 70 C","=MAX(0,{Kt}*(14000000/({n}*SQRT({d}))-4*{d}))","jam"),
+ ("out","tf","Interval pada suhu kerja (setengah tiap +15 C di atas 70)","={tf0}*IF({T}>70,0.5^(({T}-70)/15),1)","jam"),
+ ("out","G","Jumlah gemuk tiap pengisian 0.005 D B","=0.005*{D}*{B}","g"),
+ ("sec","Oli (pilih ISO VG)"),
+ ("in","kt","Target kappa",1.5,"-","1.0 minimum; 1.5-2 baik"),
+ ("out","dm","Diameter rata-rata","=({d}+{D})/2","mm"),
+ ("out","nu1","Viskositas minimum nu1","=IF({n}<1000,45000*{n}^(-0.83)*{dm}^(-0.5),4500*{n}^(-0.5)*{dm}^(-0.5))","mm2/s"),
+ ("out","vgr","Rekomendasi ISO VG terkecil yang memenuhi target kappa",'=IFERROR(INDEX($F$5:$F$11,MATCH(1,$J$5:$J$11,0)),"naikkan VG / turunkan suhu")',""),
+ ("sec","Pendinginan oli sirkulasi"),
+ ("in","mu","Koefisien gesek bantalan",0.0015,"-","Bola alur dalam ~0.0015; rol silinder ~0.0011"),
+ ("in","dT","Kenaikan suhu oli yang diizinkan",10,"K"),
+ ("in","rho","Massa jenis oli",870,"kg/m3"),
+ ("in","cp","Kalor jenis oli",2000,"J/kg.K"),
+ ("out","M","Torsi gesek 0.5 mu P d","=0.5*{mu}*{Fr}*{d}/1000","N.m"),
+ ("out","Pl","Daya gesek M w","={M}*2*PI()*{n}/60","W"),
+ ("out","Q","Aliran oli diperlukan P /(rho cp dT)","={Pl}/({rho}*{cp}*{dT})*1000*60","L/min","Hanya mengangkut panas gesek; tambah untuk panas luar"),
+], ["Interval gemuk: rumus SKF (perkiraan). Verifikasi dengan data pembuat gemuk, suhu, dan kondisi lingkungan.", "Tabel VG di kanan menghitung viskositas pada suhu kerja dengan persamaan Walther dari dua titik (40 dan 100 C)."])
+ws.column_dimensions["F"].width = 28
+for c in "GHIJ": ws.column_dimensions[c].width = 14
+rows = []
+for k, (nm, v40, v100) in enumerate(VGT):
+    r = 5 + k
+    rows.append([nm, v40, v100, "="+nu_at(f"G{r}", f"H{r}", a["T"]), f"=I{r}/{a['nu1']}", f"=IF(J{r}>={a['kt']},1,0)"])
+# kolom: F nama, G v40, H v100, I nu_T, J kappa, K ok -> pakai J untuk ok? atur ulang
+rows = []
+for k, (nm, v40, v100) in enumerate(VGT):
+    r = 5 + k
+    rows.append([nm, v40, v100, "="+nu_at(f"G{r}", f"H{r}", a["T"]), f"=I{r}/{a['nu1']}"])
+put_table(ws, 4, 6, ["ISO VG","nu 40 C","nu 100 C","nu pada T (mm2/s)","kappa"], rows)
+# kolom ok (1/0) di J? -> kappa ada di J; tambahkan K sebagai penanda, rekomendasi merujuk K
+ws["K4"] = "OK (1/0)"; ws["K4"].font = Font(bold=True, color="FFFFFF"); ws["K4"].fill = HEAD_FILL; ws["K4"].border = BOX
+for k in range(len(VGT)):
+    r = 5 + k
+    ws[f"K{r}"] = f"=IF(J{r}>={a['kt']},1,0)"; ws[f"K{r}"].fill = OUT_FILL; ws[f"K{r}"].border = BOX
+ws[a["vgr"]] = ws[a["vgr"]].value.replace("$J$5:$J$11","$K$5:$K$11")
+put_table(ws, 13, 6, ["Tipe bantalan","K (SKF)"], [list(x) for x in KT])
+dv = DataValidation(type="list", formula1="=$F$14:$F$16", allow_blank=False); ws.add_data_validation(dv); dv.add(a["ty"])
 
 wb.save("/home/user/elemen-mesin/ElemenMesin.xlsx")
 print("ok")
